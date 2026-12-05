@@ -145,6 +145,11 @@ requirement. Forky remains disabled.
 Builds use node-local checkout/mirror/build directories, not the shared NFS
 workspace. The single package needs no install ordering. A successful build
 archives its packages and follows the canonical Aptly publication step.
+The build installs the unchanged `debian/control` build dependencies with
+`apt-get build-dep .` and runs `debuild` directly. This avoids the pbuilder
+aptitude resolver's loop on the versioned `php-cli` dependency when the image
+already has a concrete PHP CLI provider. The dependency/build step has a
+20-minute Jenkins timeout.
 
 The intended SCM job is `Foregin/multiflexi-llm`, tracking the public
 `VitexSoftware/multiflexi-llm` repository's `main` branch and

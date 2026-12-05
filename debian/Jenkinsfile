@@ -265,11 +265,14 @@ distributions.each { distro ->
                                 }
                                 sh 'sudo apt-get update --allow-releaseinfo-change'
                                 sh 'sudo rm -rf debian/$(dpkg-parsechangelog --show-field Source)/ debian/.debhelper/ debian/tmp/'
-                                sh '''
-                                    export DH_INTERNAL_BUILDDIR="/tmp/debhelper-build-''' + uniqueBuildId + '''"
-                                    export TMPDIR="/tmp/build-''' + uniqueBuildId + '''"
-                                    debuild-pbuilder -r"sudo -E" -i -us -uc -b
-                                '''
+                                timeout(time: 20, unit: 'MINUTES') {
+                                    sh '''
+                                        export DH_INTERNAL_BUILDDIR="/tmp/debhelper-build-''' + uniqueBuildId + '''"
+                                        export TMPDIR="/tmp/build-''' + uniqueBuildId + '''"
+                                        sudo apt-get -y --no-install-recommends build-dep .
+                                        debuild -i -us -uc -b
+                                    '''
+                                }
                                 // debuild drops .deb/.changes into `..`, which is
                                 // now t.base -- private to this build on this node,
                                 // never the shared job-folder directory.
