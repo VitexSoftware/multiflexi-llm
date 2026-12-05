@@ -1,0 +1,12 @@
+/vendor/
+/.phpunit.cache/
+/.phpunit.result.cache
+/build/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/multiflexi-llm/
+/debian/*.substvars
+/debian/*.debhelper.log
+/llm-output.*
+/llm-report.json

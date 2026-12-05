@@ -1,0 +1,15 @@
+Source: multiflexi-llm
+Section: utils
+Priority: optional
+Maintainer: VitexSoftware <info@vitexsoftware.cz>
+Build-Depends: debhelper-compat (= 13), php-cli (>= 8.1), php-curl, php-opis-json-schema (>= 2.6), php-vitexsoftware-multiflexi-core (>= 2.12), phpunit (>= 10)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: multiflexi-llm
+Architecture: all
+Depends: ${misc:Depends}, php-cli (>= 8.1), php-curl, php-opis-json-schema (>= 2.6), php-vitexsoftware-multiflexi-core (>= 2.12), multiflexi-cli (>= 2.2)
+Description: OpenAI-compatible language model integration for MultiFlexi
+ Run language model processing as a MultiFlexi job, validate structured
+ output, and preserve results as artifacts. Includes an endpoint credential
+ prototype and an operations-summary application.

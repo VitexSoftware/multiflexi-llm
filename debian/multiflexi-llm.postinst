@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        multiflexi-cli credential-prototype:sync
+        for file in /usr/lib/multiflexi-llm/multiflexi/*.app.json; do
+            multiflexi-cli application:import-json --file "$file"
+        done
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "Unsupported postinst action: $1" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#

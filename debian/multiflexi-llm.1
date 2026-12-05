@@ -1,0 +1,59 @@
+.TH MULTIFLEXI-LLM 1 "December 2026" "MultiFlexi LLM 0.1.0"
+.SH NAME
+multiflexi-llm \- process a file using an OpenAI-compatible language model
+.SH SYNOPSIS
+.B multiflexi-llm [--operations-summary]
+.br
+.B multiflexi-llm --help
+.SH DESCRIPTION
+Read an input file, call the configured chat completions endpoint, and save
+the answer and a separate MultiFlexi execution report.
+Credentials and documents are never printed to stdout or stderr.
+.PP
+The operations-summary mode also rejects job IDs absent from the input jobs
+array and requires review_required=true. It requires JSON output and a schema.
+.SH ENVIRONMENT
+.TP
+.B LLM_BASE_URL
+Required HTTP(S) API base URL ending in /v1.
+.TP
+.B LLM_API_KEY
+Optional Bearer token.
+.TP
+.B LLM_MODEL
+Model ID from /models. May be omitted only when exactly one model is listed.
+.TP
+.B LLM_SYSTEM_PROMPT
+Required processing instructions, at most 64 KiB.
+.TP
+.B INPUT_FILE
+Required UTF-8 text or JSON input, at most 1 MiB.
+.TP
+.B LLM_TEMPERATURE
+Number between 0 and 2. Default: 0.2.
+.TP
+.B LLM_MAX_TOKENS
+Positive output token limit, at most 131072. Default: 2048.
+.TP
+.B LLM_TIMEOUT
+HTTP request timeout in seconds, from 1 to 3600. Default: 180.
+.TP
+.B LLM_RESPONSE_FORMAT
+text or json. Defaults to json when a schema is provided, otherwise text.
+.TP
+.B OUTPUT_SCHEMA_FILE
+Optional local JSON Schema object. Requires JSON output.
+.TP
+.B OUTPUT_FILE
+Answer path. Default: llm-output.txt, or llm-output.json in JSON mode.
+.TP
+.B RESULT_FILE
+Execution report path. Default: llm-report.json.
+.SH EXIT STATUS
+0 success; 64 configuration error; 65 invalid or incomplete response/data;
+66 unreadable input; 73 output/report write failure; 75 transient server or
+network error; 77 authentication failure.
+.SH SECURITY
+No automatic cloud fallback, redirects, proxy use, tool execution, or retries.
+Use HTTPS outside a trusted isolated network. Review generated recommendations
+before allowing downstream applications to change business data.

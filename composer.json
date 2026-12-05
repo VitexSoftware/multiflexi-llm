@@ -1,0 +1,27 @@
+{
+    "name": "vitexsoftware/multiflexi-llm",
+    "description": "OpenAI-compatible LLM jobs and credentials for MultiFlexi",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "opis/json-schema": "^2.6",
+        "vitexsoftware/multiflexi-core": "^2.12"
+    },
+    "autoload": {
+        "psr-4": {
+            "MultiFlexi\\Llm\\": "src/MultiFlexi/Llm/",
+            "MultiFlexi\\CredentialProtoType\\": "src/MultiFlexi/CredentialProtoType/"
+        }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "find src bin tests examples debian -type f \\( -name '*.php' -o -name 'multiflexi-llm' \\) -print0 | xargs -0 -r -n 1 php -l"
+    },
+    "bin": ["bin/multiflexi-llm"]
+}

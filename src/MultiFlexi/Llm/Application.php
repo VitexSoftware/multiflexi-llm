@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MultiFlexi\Llm;
+
+use Opis\JsonSchema\Exceptions\SchemaException;
+use Opis\JsonSchema\Validator;
+
+/**
+ * SPDX-License-Identifier: MIT
+ */
+final class Application
+{
+    public function run(bool $operationsSummary = false): int
+    {
+        $started = microtime(true);
+        $reportFile = self::env('RESULT_FILE', 'llm-report.json');
+        $canReport = false;
+        try {
+            $inputFile = self::env('INPUT_FILE');
+            $schemaFile = self::env('OUTPUT_SCHEMA_FILE');
+            $format = self::env('LLM_RESPONSE_FORMAT', $schemaFile === '' ? 'text' : 'json');
+            $outputFile = self::env('OUTPUT_FILE', $format === 'json' ? 'llm-output.json' : 'llm-output.txt');
+            Files::assertDistinct([$inputFile, $schemaFile, $outputFile, $reportFile]);
+            if (is_link($reportFile)) {
+                throw new LlmException(_('RESULT_FILE must not be a symbolic link.'), 64);
+            }
+            $canReport = true;
+            $prompt = self::env('LLM_SYSTEM_PROMPT');
+            if ($inputFile === '' || trim($prompt) === '' || strlen($prompt) > 65536) {
+                throw new LlmException(_('INPUT_FILE and a nonempty LLM_SYSTEM_PROMPT of at most 64 KiB are required.'), 64);
+            }
+            if (!in_array($format, ['text', 'json'], true) || ($schemaFile !== '' && $format !== 'json')) {
+                throw new LlmException(_('LLM_RESPONSE_FORMAT must be text or json; a schema requires json.'), 64);
+            }
+            $temperature = self::env('LLM_TEMPERATURE', '0.2');
+            if (!is_numeric($temperature) || !is_finite((float) $temperature) || (float) $temperature < 0 || (float) $temperature > 2) {
+                throw new LlmException(_('LLM_TEMPERATURE must be a number between 0 and 2.'), 64);
+            }
+            $maxTokens = self::integer('LLM_MAX_TOKENS', 2048, 1, 131072);
+            $timeout = self::integer('LLM_TIMEOUT', 180, 1, 3600);
+            $input = Files::read($inputFile);
+            $sourceJobIds = $operationsSummary ? self::sourceJobIds($input) : [];
+            if ($operationsSummary && ($schemaFile === '' || $format !== 'json')) {
+                throw new LlmException(_('Operations summaries require JSON output and OUTPUT_SCHEMA_FILE.'), 64);
+            }
+            $validator = new Validator();
+            $schema = null;
+            if ($schemaFile !== '') {
+                try {
+                    $schemaData = json_decode(Files::read($schemaFile), false, 512, JSON_THROW_ON_ERROR);
+                    if (!is_object($schemaData)) {
+                        throw new LlmException(_('OUTPUT_SCHEMA_FILE must contain a JSON Schema object.'), 64);
+                    }
+                    $schema = $validator->loader()->loadObjectSchema($schemaData);
+                } catch (\JsonException | SchemaException $error) {
+                    throw new LlmException(_('OUTPUT_SCHEMA_FILE contains an invalid JSON Schema.'), 64);
+                }
+                $prompt .= "\n\n"._('The output must satisfy this JSON Schema:')."\n".Files::json($schemaData);
+            }
+            $client = new Client(self::env('LLM_BASE_URL'), self::env('LLM_API_KEY'), $timeout);
+            $model = $client->resolveModel(self::env('LLM_MODEL'));
+            $response = $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json');
+            $output = $response['content']."\n";
+            if ($format === 'json') {
+                try {
+                    $data = json_decode($response['content'], false, 512, JSON_THROW_ON_ERROR);
+                } catch (\JsonException $error) {
+                    throw new LlmException(_('The model output is not valid JSON.'), 65);
+                }
+                if ($schema !== null) {
+                    try {
+                        if (!$validator->validate($data, $schema)->isValid()) {
+                            throw new LlmException(_('The model output does not satisfy OUTPUT_SCHEMA_FILE.'), 65);
+                        }
+                    } catch (SchemaException $error) {
+                        throw new LlmException(_('OUTPUT_SCHEMA_FILE contains invalid or unresolved schema references.'), 64);
+                    }
+                }
+                if ($operationsSummary
+                    && (!is_object($data) || !isset($data->job_ids) || !is_array($data->job_ids)
+                        || ($data->review_required ?? null) !== true
+                        || !isset($data->summary) || !is_string($data->summary) || trim($data->summary) === '')) {
+                    throw new LlmException(_('Operations summaries must include summary, job_ids and review_required=true.'), 65);
+                }
+                if ($operationsSummary) {
+                    foreach ($data->job_ids as $id) {
+                        if (!is_int($id) || !in_array($id, $sourceJobIds, true)) {
+                            throw new LlmException(_('The summary cites a job ID that is not in the supplied export.'), 65);
+                        }
+                    }
+                }
+                $output = Files::json($data);
+            }
+            Files::write($outputFile, $output);
+            $report = self::report('success', _('LLM output generated and validated.'));
+            $report['artifacts'] = ['answer' => [$outputFile]];
+            $report['model'] = $model;
+            $report['metrics'] = $response['metrics'] + ['duration_seconds' => round(microtime(true) - $started, 3)];
+            Files::write($reportFile, Files::json($report));
+            fwrite(STDOUT, _('LLM output generated and validated.')."\n");
+            return 0;
+        } catch (LlmException $error) {
+            fwrite(STDERR, $error->getMessage()."\n");
+            if ($canReport) {
+                $report = self::report('error', $error->getMessage());
+                $report['exit_code'] = $error->getCode();
+                try {
+                    Files::write($reportFile, Files::json($report));
+                } catch (LlmException $reportError) {
+                    fwrite(STDERR, _('Cannot write the execution report:').' '.$reportError->getMessage()."\n");
+                    return 73;
+                }
+            }
+            return $error->getCode();
+        }
+    }
+
+    public static function env(string $key, string $default = ''): string
+    {
+        $value = getenv($key);
+        return $value === false || $value === '' ? $default : $value;
+    }
+
+    /** @return list<int> */
+    private static function sourceJobIds(string $input): array
+    {
+        try {
+            $data = json_decode($input, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new LlmException(_('The operations input must be a JSON object with a jobs array.'), 65);
+        }
+        if (!is_object($data) || !isset($data->jobs) || !is_array($data->jobs)) {
+            throw new LlmException(_('The operations input must be a JSON object with a jobs array.'), 65);
+        }
+        $ids = [];
+        foreach ($data->jobs as $job) {
+            if (!is_object($job) || !isset($job->id) || !is_int($job->id) || $job->id < 1) {
+                throw new LlmException(_('Each source job must have a positive integer ID.'), 65);
+            }
+            $ids[] = $job->id;
+        }
+        return $ids;
+    }
+
+    private static function integer(string $key, int $default, int $minimum, int $maximum): int
+    {
+        $value = filter_var(self::env($key, (string) $default), FILTER_VALIDATE_INT);
+        if ($value === false || $value < $minimum || $value > $maximum) {
+            throw new LlmException(sprintf(_('%s must be an integer between %d and %d.'), $key, $minimum, $maximum), 64);
+        }
+        return $value;
+    }
+
+    private static function report(string $status, string $message): array
+    {
+        return [
+            'producer' => 'multiflexi-llm',
+            'status' => $status,
+            'timestamp' => gmdate('c'),
+            'message' => $message,
+            'artifacts' => new \stdClass(),
+        ];
+    }
+}

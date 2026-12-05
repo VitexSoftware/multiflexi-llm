@@ -1,0 +1,11 @@
+{
+    "synthetic": true,
+    "period": "2026-12-05",
+    "jobs": [
+        {"id": 91001, "application": "Synthetic Bank Export", "exitcode": 75, "error": "Upstream API timed out."},
+        {"id": 91002, "application": "Synthetic Invoice Export", "exitcode": 0, "message": "Export completed."}
+    ],
+    "tasks": [
+        {"id": 92001, "state": "failed", "job_ids": [91001], "message": "The scheduling window ended without a successful attempt."}
+    ]
+}

@@ -1,0 +1,7 @@
+bin/multiflexi-llm usr/bin/
+src/MultiFlexi/Llm/*.php usr/share/php/MultiFlexi/Llm/
+src/MultiFlexi/CredentialProtoType/*.php usr/share/php/MultiFlexi/CredentialProtoType/
+multiflexi/*.app.json usr/lib/multiflexi-llm/multiflexi/
+multiflexi/*.credprototype.json usr/share/multiflexi/
+examples/* usr/share/doc/multiflexi-llm/examples/
+images/OpenAICompatibleLLM.svg usr/share/multiflexi/images/

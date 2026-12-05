@@ -1,0 +1,30 @@
+#!/usr/bin/php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * MultiFlexi LLM integration. SPDX-License-Identifier: MIT
+ */
+
+$developmentLoader = __DIR__.'/../src/autoload.php';
+require_once is_file($developmentLoader)
+    ? $developmentLoader
+    : '/usr/share/php/MultiFlexi/Llm/autoload.php';
+
+if ($argc === 2 && in_array($argv[1], ['--help', '-h'], true)) {
+    echo "Usage: multiflexi-llm [--operations-summary]\n"
+        ."Required environment: LLM_BASE_URL, LLM_SYSTEM_PROMPT, INPUT_FILE\n"
+        ."Optional: LLM_API_KEY, LLM_MODEL, LLM_TEMPERATURE, LLM_MAX_TOKENS,\n"
+        ."          LLM_TIMEOUT, LLM_RESPONSE_FORMAT, OUTPUT_SCHEMA_FILE,\n"
+        ."          OUTPUT_FILE, RESULT_FILE\n"
+        ."Output is stored in OUTPUT_FILE; stdout contains only execution status.\n";
+    exit(0);
+}
+$operationsSummary = $argc === 2 && $argv[1] === '--operations-summary';
+if ($argc !== 1 && !$operationsSummary) {
+    fwrite(STDERR, "Unsupported arguments. Use --help; configure the job through environment variables.\n");
+    exit(64);
+}
+
+exit((new \MultiFlexi\Llm\Application())->run($operationsSummary));

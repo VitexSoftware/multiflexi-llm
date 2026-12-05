@@ -1,0 +1,5 @@
+multiflexi-llm (0.1.0) unstable; urgency=medium
+
+  * Add OpenAI-compatible LLM jobs, credentials and synthetic operations pilot.
+
+ -- VitexSoftware <info@vitexsoftware.cz>  Sat, 05 Dec 2026 15:06:00 +0100

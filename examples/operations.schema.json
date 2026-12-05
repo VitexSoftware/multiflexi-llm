@@ -1,0 +1,12 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "required": ["summary", "job_ids", "recommendations", "review_required"],
+    "additionalProperties": false,
+    "properties": {
+        "summary": {"type": "string", "minLength": 1},
+        "job_ids": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1}},
+        "recommendations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "review_required": {"const": true}
+    }
+}

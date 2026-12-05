@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+
+override_dh_auto_test:
+	phpunit --configuration phpunit.xml.dist
+
+override_dh_auto_install:
+
+override_dh_install:
+	dh_install
+	install -D -m 0644 debian/autoload.php debian/multiflexi-llm/usr/share/php/MultiFlexi/Llm/autoload.php
+	chmod 0755 debian/multiflexi-llm/usr/bin/multiflexi-llm
+	install -d debian/multiflexi-llm/usr/share/pkg-php-tools/autoloaders
+	printf '%s\n' 'vitexsoftware multiflexi-llm MultiFlexi/Llm/autoload.php' > debian/multiflexi-llm/usr/share/pkg-php-tools/autoloaders/multiflexi-llm
+
+override_dh_compress:
+	dh_compress -Xexamples/

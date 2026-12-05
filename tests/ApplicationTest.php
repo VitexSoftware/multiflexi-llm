@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Test\MultiFlexi\Llm;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+
+final class ApplicationTest extends ServerTestCase
+{
+    public function testOperationsSummaryStoresValidatedArtifactsWithoutLoggingSourceOrToken(): void
+    {
+        $result = $this->command([], true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        $answer = json_decode(file_get_contents($this->directory.'/llm-output.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([91001], $answer['job_ids']);
+        self::assertTrue($answer['review_required']);
+        self::assertSame('success', $this->report()->status);
+        self::assertSame(30, $this->report()->metrics->total_tokens);
+        self::assertSame([$this->directory.'/llm-output.json'], $this->report()->artifacts->answer);
+        $logs = $result['stdout'].$result['stderr'].json_encode($this->report());
+        self::assertStringNotContainsString('synthetic-test-token', $logs);
+        self::assertStringNotContainsString('synthetic confidential input', $logs);
+        $requests = $this->requests();
+        self::assertCount(2, $requests);
+        self::assertSame('Bearer synthetic-test-token', $requests[1]['authorization']);
+        self::assertSame('system', $requests[1]['body']['messages'][0]['role']);
+        self::assertSame('user', $requests[1]['body']['messages'][1]['role']);
+        self::assertStringContainsString('synthetic confidential input', $requests[1]['body']['messages'][1]['content']);
+        self::assertFalse($requests[1]['body']['stream']);
+        self::assertArrayNotHasKey('tools', $requests[1]['body']);
+        self::assertArrayNotHasKey('response_format', $requests[1]['body']);
+    }
+
+    public function testTextAnswerWorksWithoutAuthenticationOrSchema(): void
+    {
+        $result = $this->command([
+            'LLM_BASE_URL' => $this->baseUrl.'/text/v1',
+            'LLM_API_KEY' => '',
+            'LLM_RESPONSE_FORMAT' => 'text',
+            'OUTPUT_SCHEMA_FILE' => '',
+            'OUTPUT_FILE' => $this->directory.'/llm-output.txt',
+        ]);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame("Synthetic text answer.\n", file_get_contents($this->directory.'/llm-output.txt'));
+        self::assertSame('', $this->requests()[1]['authorization']);
+    }
+
+    public static function invalidResponses(): array
+    {
+        return [
+            'authentication' => ['unauthorized', 77],
+            'rate limit' => ['busy', 75],
+            'server failure' => ['unavailable', 75],
+            'truncated' => ['truncated', 65],
+            'empty' => ['empty-output', 65],
+            'tool call' => ['tool-call', 65],
+            'non-JSON' => ['bad-output-json', 65],
+            'wrong schema' => ['bad-schema', 65],
+            'invented job ID' => ['invented-id', 65],
+            'review bypass' => ['unsafe-review', 65],
+            'malformed choices' => ['bad-choices', 65],
+        ];
+    }
+
+    #[DataProvider('invalidResponses')]
+    public function testFailuresDoNotProduceSuccessArtifacts(string $scenario, int $exit): void
+    {
+        $result = $this->command(['LLM_BASE_URL' => $this->baseUrl.'/'.$scenario.'/v1'], true);
+        self::assertSame($exit, $result['exit'], $result['stderr']);
+        self::assertSame('error', $this->report()->status);
+        self::assertSame($exit, $this->report()->exit_code);
+        self::assertEquals(new \stdClass(), $this->report()->artifacts);
+        self::assertFileDoesNotExist($this->directory.'/llm-output.json');
+        self::assertNotEmpty($result['stderr']);
+        self::assertStringNotContainsString('synthetic-test-token', $result['stderr']);
+        self::assertStringNotContainsString('synthetic confidential input', $result['stderr']);
+    }
+
+    public function testConfigurationRejectsInvalidLimitsBeforeRequestingTheModel(): void
+    {
+        $result = $this->command(['LLM_MAX_TOKENS' => 'not-an-integer']);
+        self::assertSame(64, $result['exit']);
+        self::assertSame([], $this->requests());
+        self::assertSame('error', $this->report()->status);
+    }
+
+    public function testInputAndReportCannotOverwriteEachOther(): void
+    {
+        $result = $this->command(['RESULT_FILE' => $this->directory.'/input.json']);
+        self::assertSame(64, $result['exit']);
+        self::assertStringContainsString('synthetic confidential input', file_get_contents($this->directory.'/input.json'));
+        self::assertSame([], $this->requests());
+    }
+
+    public function testUnavailableInputFailsWithAnErrorReport(): void
+    {
+        $result = $this->command(['INPUT_FILE' => $this->directory.'/missing.json']);
+        self::assertSame(66, $result['exit']);
+        self::assertSame('error', $this->report()->status);
+        self::assertSame([], $this->requests());
+    }
+
+    public function testUnwritableOutputIsExplicitlyReported(): void
+    {
+        $result = $this->command(['OUTPUT_FILE' => $this->directory.'/missing/output.json']);
+        self::assertSame(64, $result['exit']);
+        self::assertNotEmpty($result['stderr']);
+        self::assertSame([], $this->requests());
+    }
+
+    public function testInputSizeLimitAcceptsExactlyOneMiBAndRejectsOneExtraByte(): void
+    {
+        $environment = [
+            'LLM_BASE_URL' => $this->baseUrl.'/text/v1',
+            'LLM_RESPONSE_FORMAT' => 'text',
+            'OUTPUT_SCHEMA_FILE' => '',
+        ];
+        $result = $this->command($environment, false, str_repeat('x', 1048576));
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertCount(2, $this->requests());
+        $result = $this->command($environment, false, str_repeat('x', 1048577));
+        self::assertSame(65, $result['exit'], $result['stderr']);
+        self::assertCount(2, $this->requests(), 'Oversized input must not trigger another HTTP request.');
+        self::assertSame('error', $this->report()->status);
+    }
+
+    public function testOperationsModeRejectsMalformedSourceBeforeInference(): void
+    {
+        $result = $this->command([], true, '{"jobs":[{"id":"not-an-integer"}]}');
+        self::assertSame(65, $result['exit'], $result['stderr']);
+        self::assertSame([], $this->requests());
+    }
+}
