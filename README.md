@@ -133,3 +133,22 @@ prototypes during configuration. Build/publish it into the repository used by
 the target host; never mix testing and production dependencies.
 
 Detailed MultiFlexi documentation: `multiflexi-doc-en/source/integrations/llm.rst`.
+
+## Jenkins CI
+
+`debian/Jenkinsfile` follows the canonical BuildImages test template. The initial
+matrix builds **Debian 13 (Trixie)** only: its PHP 8.4 / PHPUnit 11 environment
+passes the suite and its testing APT repository supplies the required core and
+Opis packages. Older suites are not enabled because of the PHPUnit >= 10 build
+requirement. Forky remains disabled.
+
+Builds use node-local checkout/mirror/build directories, not the shared NFS
+workspace. The single package needs no install ordering. A successful build
+archives its packages and follows the canonical Aptly publication step.
+
+The intended SCM job is `Foregin/multiflexi-llm`, tracking the public
+`VitexSoftware/multiflexi-llm` repository's `main` branch and
+`debian/Jenkinsfile`. GitHub push events trigger it. Registration in the
+`Foregin/ADD deb2repo` upstream list schedules the repository rebuild after
+successful builds. These pipelines use the testing package repository; they
+are not a production release pipeline.
