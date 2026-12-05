@@ -3,8 +3,9 @@
 Process UTF-8 text or JSON files using an OpenAI-compatible language model.
 Save the answer as an artifact and keep the execution report separate.
 
-This is the initial local **0.1.0** implementation. No public package publication
-or deployment is implied.
+This is the initial **0.1.0** implementation. Jenkins has published the Trixie
+testing package **0.1.0.2~trixie**. No deployment to an existing installation or
+production-repository release has been performed.
 
 ## Applications
 
@@ -151,9 +152,11 @@ aptitude resolver's loop on the versioned `php-cli` dependency when the image
 already has a concrete PHP CLI provider. The dependency/build step has a
 20-minute Jenkins timeout.
 
-The intended SCM job is `Foregin/multiflexi-llm`, tracking the public
+The SCM job is `Foregin/multiflexi-llm`, tracking the public
 `VitexSoftware/multiflexi-llm` repository's `main` branch and
 `debian/Jenkinsfile`. GitHub push events trigger it. Registration in the
 `Foregin/ADD deb2repo` upstream list schedules the repository rebuild after
 successful builds. These pipelines use the testing package repository; they
-are not a production release pipeline.
+are not a production release pipeline. Build #2 passed all 34 tests and the
+package installation test; its successful upstream repository rebuild published
+`multiflexi-llm_0.1.0.2~trixie_all.deb` to the testing APT repository.
