@@ -22,6 +22,7 @@
             "type": "text", "category": "Behavior", "description": {"en": "Operations summary instructions."}, "required": true,
             "defval": "Write a concise Czech operations summary of the supplied jobs and tasks. Return JSON with summary (string), job_ids (array of integer IDs cited in the summary), recommendations (array of Czech strings), and review_required (always true). Use only source job IDs and facts. Distinguish observed errors from suspected causes. Do not claim that a failed task has been repaired. Do not execute actions."
         },
+        "LLM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "Optional default user request for this RunTemplate, at most 64 KiB. INPUT_FILE remains required.", "cs": "Volitelný výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. INPUT_FILE zůstává povinný."}, "required": false, "defval": ""},
         "INPUT_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "Explicit UTF-8 JSON export of jobs and tasks, at most 1 MiB."}, "required": true},
         "LLM_TEMPERATURE": {"type": "float", "category": "Behavior", "description": {"en": "Temperature from 0 to 2."}, "required": false, "defval": "0.2"},
         "LLM_MAX_TOKENS": {"type": "integer", "category": "Behavior", "description": {"en": "Output token budget, including model reasoning where applicable."}, "required": false, "defval": "4096"},

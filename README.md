@@ -1,6 +1,6 @@
 # MultiFlexi LLM
 
-Process UTF-8 text or JSON files using an OpenAI-compatible language model.
+Run a saved prompt or process UTF-8 text or JSON files using an OpenAI-compatible language model.
 Save the answer as an artifact and keep the execution report separate.
 
 This is the initial **0.1.0** implementation. Jenkins has published the Trixie
@@ -9,8 +9,8 @@ production-repository release has been performed.
 
 ## Applications
 
-- **LLM File Processor**: use your own instructions to summarize, classify,
-  translate, or extract data from a supplied file.
+- **LLM File Processor**: run a configured user prompt without a file, or use
+  your own instructions to summarize, classify, translate, or extract file data.
 - **LLM Operations Summary**: generate Czech recommendations from an explicit
   export with a `jobs` array. The processor rejects invented job IDs and requires
   `review_required=true`. It does not query a production database or API.
@@ -54,8 +54,9 @@ and fails rather than silently choosing when multiple models exist.
 | `LLM_BASE_URL` | Required HTTP(S) base URL ending in `/v1` |
 | `LLM_API_KEY` | Optional Bearer token |
 | `LLM_MODEL` | Required if the server lists multiple models |
-| `LLM_SYSTEM_PROMPT` | Required instructions, at most 64 KiB |
-| `INPUT_FILE` | Required nonempty UTF-8 file, at most 1 MiB |
+| `LLM_SYSTEM_PROMPT` | System instructions, at most 64 KiB; required for file-only jobs |
+| `LLM_PROMPT` | Optional default user request saved in the RunTemplate, at most 64 KiB |
+| `INPUT_FILE` | Nonempty UTF-8 file, at most 1 MiB; optional with `LLM_PROMPT` in generic mode |
 | `LLM_TEMPERATURE` | `0.2`, range 0–2 |
 | `LLM_MAX_TOKENS` | `2048`, range 1–131072; server limits still apply |
 | `LLM_TIMEOUT` | `180` seconds per HTTP request, range 1–3600 |
@@ -81,6 +82,25 @@ export INPUT_FILE="$PWD/examples/operations.json"
 export OUTPUT_FILE="$PWD/build/pilot/llm-output.txt"
 export RESULT_FILE="$PWD/build/pilot/llm-report.json"
 php bin/multiflexi-llm
+```
+
+Set `LLM_PROMPT` in a RunTemplate to reuse a specific default request on each run.
+It is a user message, not an alias for `LLM_SYSTEM_PROMPT`. With both a prompt
+and file, the processor sends the request and labelled source document in
+separate user messages. With no `LLM_PROMPT`, existing file-based jobs behave as
+before. The operations application still requires its source export.
+
+The generic processor can run a prompt alone. If system instructions are
+omitted, it uses the built-in instruction to respond clearly and accurately:
+
+```bash
+mkdir -m 700 -p build/pilot
+env LLM_BASE_URL=http://10.11.182.105:8080/v1 \
+  LLM_PROMPT='Describe three practical uses of LLMs in MultiFlexi.' \
+  LLM_SYSTEM_PROMPT='' INPUT_FILE='' OUTPUT_SCHEMA_FILE='' \
+  LLM_RESPONSE_FORMAT=text OUTPUT_FILE="$PWD/build/pilot/llm-output.txt" \
+  RESULT_FILE="$PWD/build/pilot/llm-report.json" \
+  php bin/multiflexi-llm
 ```
 
 For a real daily workflow, have an authorized upstream application export

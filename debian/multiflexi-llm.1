@@ -6,7 +6,7 @@ multiflexi-llm \- process a file using an OpenAI-compatible language model
 .br
 .B multiflexi-llm --help
 .SH DESCRIPTION
-Read an input file, call the configured chat completions endpoint, and save
+Run a user prompt or read an input file, call the chat completions endpoint, and save
 the answer and a separate MultiFlexi execution report.
 Credentials and documents are never printed to stdout or stderr.
 .PP
@@ -24,10 +24,18 @@ Optional Bearer token.
 Model ID from /models. May be omitted only when exactly one model is listed.
 .TP
 .B LLM_SYSTEM_PROMPT
-Required processing instructions, at most 64 KiB.
+System instructions, at most 64 KiB. Required for file-only jobs. When
+LLM_PROMPT is supplied and system instructions are omitted, use the built-in
+instruction to respond clearly and accurately.
+.TP
+.B LLM_PROMPT
+Optional default user request for the RunTemplate, at most 64 KiB.
+The generic processor requires LLM_PROMPT or INPUT_FILE. When both are
+supplied, send the prompt and source document as separate user messages.
 .TP
 .B INPUT_FILE
-Required UTF-8 text or JSON input, at most 1 MiB.
+UTF-8 text or JSON input, at most 1 MiB. Optional with LLM_PROMPT in generic
+mode; always required in operations-summary mode.
 .TP
 .B LLM_TEMPERATURE
 Number between 0 and 2. Default: 0.2.

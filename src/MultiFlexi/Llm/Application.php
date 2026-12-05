@@ -27,9 +27,17 @@ final class Application
                 throw new LlmException(_('RESULT_FILE must not be a symbolic link.'), 64);
             }
             $canReport = true;
-            $prompt = self::env('LLM_SYSTEM_PROMPT');
-            if ($inputFile === '' || trim($prompt) === '' || strlen($prompt) > 65536) {
-                throw new LlmException(_('INPUT_FILE and a nonempty LLM_SYSTEM_PROMPT of at most 64 KiB are required.'), 64);
+            $userPrompt = self::env('LLM_PROMPT');
+            $prompt = self::env('LLM_SYSTEM_PROMPT', $userPrompt !== '' ? _('Respond to the user request clearly and accurately.') : '');
+            if ($inputFile === '' && ($operationsSummary || $userPrompt === '')) {
+                throw new LlmException($operationsSummary
+                    ? _('INPUT_FILE is required for operations summaries.')
+                    : _('Provide LLM_PROMPT or INPUT_FILE.'), 64);
+            }
+            if (trim($prompt) === '' || strlen($prompt) > 65536
+                || ($userPrompt !== '' && (trim($userPrompt) === '' || strlen($userPrompt) > 65536))
+                || preg_match('//u', $prompt) !== 1 || preg_match('//u', $userPrompt) !== 1) {
+                throw new LlmException(_('Prompts must contain nonempty UTF-8 text of at most 64 KiB. File-only jobs require LLM_SYSTEM_PROMPT.'), 64);
             }
             if (!in_array($format, ['text', 'json'], true) || ($schemaFile !== '' && $format !== 'json')) {
                 throw new LlmException(_('LLM_RESPONSE_FORMAT must be text or json; a schema requires json.'), 64);
@@ -40,7 +48,7 @@ final class Application
             }
             $maxTokens = self::integer('LLM_MAX_TOKENS', 2048, 1, 131072);
             $timeout = self::integer('LLM_TIMEOUT', 180, 1, 3600);
-            $input = Files::read($inputFile);
+            $input = $inputFile === '' ? '' : Files::read($inputFile);
             $sourceJobIds = $operationsSummary ? self::sourceJobIds($input) : [];
             if ($operationsSummary && ($schemaFile === '' || $format !== 'json')) {
                 throw new LlmException(_('Operations summaries require JSON output and OUTPUT_SCHEMA_FILE.'), 64);
@@ -61,7 +69,7 @@ final class Application
             }
             $client = new Client(self::env('LLM_BASE_URL'), self::env('LLM_API_KEY'), $timeout);
             $model = $client->resolveModel(self::env('LLM_MODEL'));
-            $response = $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json');
+            $response = $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json', $userPrompt);
             $output = $response['content']."\n";
             if ($format === 'json') {
                 try {

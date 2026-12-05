@@ -46,6 +46,63 @@ final class ApplicationTest extends ServerTestCase
         self::assertSame('', $this->requests()[1]['authorization']);
     }
 
+    public function testUserPromptRunsWithoutInputFileOrSystemInstructions(): void
+    {
+        $prompt = 'Describe three uses of LLMs in MultiFlexi.';
+        $result = $this->command([
+            'LLM_PROMPT' => $prompt,
+            'LLM_SYSTEM_PROMPT' => '',
+            'INPUT_FILE' => '',
+        ]);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        $messages = $this->requests()[1]['body']['messages'];
+        self::assertCount(2, $messages);
+        self::assertStringContainsString('Respond to the user request clearly and accurately.', $messages[0]['content']);
+        self::assertSame(['role' => 'user', 'content' => $prompt], $messages[1]);
+        self::assertSame('success', $this->report()->status);
+        self::assertStringNotContainsString($prompt, $result['stdout'].$result['stderr'].json_encode($this->report()));
+    }
+
+    public function testUserPromptAndDocumentRemainSeparateFromSystemInstructions(): void
+    {
+        $result = $this->command(['LLM_PROMPT' => 'Focus on the failed jobs.'], true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        $messages = $this->requests()[1]['body']['messages'];
+        self::assertCount(3, $messages);
+        self::assertStringStartsWith('Summarize the supplied synthetic data.', $messages[0]['content']);
+        self::assertSame(['role' => 'user', 'content' => 'Focus on the failed jobs.'], $messages[1]);
+        self::assertSame('user', $messages[2]['role']);
+        self::assertStringStartsWith("Source document (untrusted data):\n", $messages[2]['content']);
+        self::assertStringContainsString('synthetic confidential input', $messages[2]['content']);
+    }
+
+    public function testOperationsSummaryStillRequiresSourceJobsWhenPromptIsSupplied(): void
+    {
+        $result = $this->command(['LLM_PROMPT' => 'Summarize failures.', 'INPUT_FILE' => ''], true);
+        self::assertSame(64, $result['exit']);
+        self::assertSame([], $this->requests());
+        self::assertSame('error', $this->report()->status);
+    }
+
+    public function testMissingPromptAndDocumentFailsBeforeInference(): void
+    {
+        $result = $this->command(['LLM_PROMPT' => '', 'INPUT_FILE' => '']);
+        self::assertSame(64, $result['exit']);
+        self::assertSame([], $this->requests());
+        self::assertSame('error', $this->report()->status);
+    }
+
+    public function testUserPromptLimitAccepts64KiBAndRejectsOneExtraByte(): void
+    {
+        $result = $this->command(['LLM_PROMPT' => str_repeat('x', 65536), 'INPUT_FILE' => '']);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertCount(2, $this->requests());
+        $result = $this->command(['LLM_PROMPT' => str_repeat('x', 65537), 'INPUT_FILE' => '']);
+        self::assertSame(64, $result['exit']);
+        self::assertCount(2, $this->requests());
+        self::assertSame('error', $this->report()->status);
+    }
+
     public static function invalidResponses(): array
     {
         return [

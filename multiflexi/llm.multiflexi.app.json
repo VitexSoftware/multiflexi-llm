@@ -5,8 +5,8 @@
     "uuid": "7c6b072b-53c7-45fa-9532-32c91eab6fca",
     "name": {"en": "LLM File Processor", "cs": "Zpracování souboru pomocí LLM"},
     "description": {
-        "en": "Process a UTF-8 file with an OpenAI-compatible LLM and preserve the validated answer as an artifact.",
-        "cs": "Zpracuje soubor UTF-8 pomocí OpenAI-compatible LLM a uloží ověřenou odpověď jako artefakt."
+        "en": "Run a configured prompt or process a UTF-8 file with an OpenAI-compatible LLM and preserve the validated answer as an artifact.",
+        "cs": "Spustí nastavený prompt nebo zpracuje soubor UTF-8 pomocí OpenAI-compatible LLM a uloží ověřenou odpověď jako artefakt."
     },
     "executable": "multiflexi-llm",
     "cmdparamsTemplate": "",
@@ -18,8 +18,9 @@
         "LLM_BASE_URL": {"type": "url", "category": "API", "description": {"en": "API base URL ending in /v1."}, "required": true},
         "LLM_API_KEY": {"type": "password", "category": "Security", "description": {"en": "Optional Bearer token."}, "required": false},
         "LLM_MODEL": {"type": "string", "category": "API", "description": {"en": "Server model ID. Leave empty only if the server lists one model."}, "required": false},
-        "LLM_SYSTEM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "Processing instructions, at most 64 KiB."}, "required": true},
-        "INPUT_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "UTF-8 input text or JSON, at most 1 MiB."}, "required": true},
+        "LLM_SYSTEM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "System instructions, at most 64 KiB. Required for file-only jobs; optional when LLM_PROMPT is supplied."}, "required": false},
+        "LLM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "Default user request for this RunTemplate, at most 64 KiB. May run without INPUT_FILE.", "cs": "Výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. Lze spustit bez INPUT_FILE."}, "required": false, "defval": ""},
+        "INPUT_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "UTF-8 source text or JSON, at most 1 MiB. Required when LLM_PROMPT is empty."}, "required": false},
         "LLM_TEMPERATURE": {"type": "float", "category": "Behavior", "description": {"en": "Temperature from 0 to 2."}, "required": false, "defval": "0.2"},
         "LLM_MAX_TOKENS": {"type": "integer", "category": "Behavior", "description": {"en": "Output token budget from 1 to 131072; the server may impose a lower limit."}, "required": false, "defval": "2048"},
         "LLM_TIMEOUT": {"type": "integer", "category": "Behavior", "description": {"en": "HTTP request timeout from 1 to 3600 seconds."}, "required": false, "defval": "180"},
@@ -29,7 +30,7 @@
         "RESULT_FILE": {"type": "string", "category": "Other", "description": {"en": "Separate MultiFlexi execution report."}, "required": false, "defval": "llm-report.json"}
     },
     "consumes": {
-        "source": {"format": "file", "target": "INPUT_FILE", "required": true, "description": {"en": "Source document or upstream job artifact."}}
+        "source": {"format": "file", "target": "INPUT_FILE", "required": false, "description": {"en": "Optional source document or upstream job artifact."}}
     },
     "produces": {
         "answer": {"format": "file", "patterns": ["^llm-output\\.(txt|json)$"], "description": {"en": "Validated model answer."}}
