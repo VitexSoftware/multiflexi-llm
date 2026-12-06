@@ -61,7 +61,7 @@ abstract class ServerTestCase extends TestCase
     }
 
     /** @return array{exit: int, stdout: string, stderr: string} */
-    protected function command(array $overrides = [], bool $operations = false, ?string $inputContents = null): array
+    protected function command(array $overrides = [], bool $operations = false, ?string $inputContents = null, bool $mcpRack = false): array
     {
         $input = $this->directory.'/input.json';
         file_put_contents($input, $inputContents ?? '{"jobs":[{"id":91001,"error":"synthetic confidential input"}]}');
@@ -79,6 +79,9 @@ abstract class ServerTestCase extends TestCase
         $command = [PHP_BINARY, __DIR__.'/../bin/multiflexi-llm'];
         if ($operations) {
             $command[] = '--operations-summary';
+        }
+        if ($mcpRack) {
+            $command[] = '--mcprack';
         }
         $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $environment);
         self::assertIsResource($process);

@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Test\MultiFlexi\Llm;
+
+use MultiFlexi\Llm\LlmException;
+use MultiFlexi\Llm\McpRack;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+final class McpRackTest extends ServerTestCase
+{
+    public static function transports(): array
+    {
+        return [['rack'], ['rack-sse'], ['rack-stateless']];
+    }
+
+    #[DataProvider('transports')]
+    public function testInitializationPaginationAndToolCall(string $scenario): void
+    {
+        $rack = new McpRack($this->baseUrl.'/'.$scenario, 'synthetic-rack-secret');
+        self::assertSame(['catalog__lookup', 'catalog__mutate'], array_keys($rack->tools()));
+        self::assertFalse($rack->call('catalog__lookup', (object) ['id' => 91001])->isError);
+        $requests = $this->requests();
+        self::assertSame(['initialize', 'notifications/initialized', 'tools/list', 'tools/list', 'tools/call'], array_column(array_column($requests, 'body'), 'method'));
+        self::assertSame([1, 2, 3, 4], array_values(array_filter(array_column(array_column($requests, 'body'), 'id'))));
+        self::assertSame('second-page', $requests[3]['body']['params']['cursor']);
+        foreach ($requests as $index => $request) {
+            self::assertSame('Bearer synthetic-rack-secret', $request['authorization']);
+            self::assertSame($index === 0 || $scenario === 'rack-stateless' ? '' : 'synthetic-session', $request['session']);
+            self::assertSame($index === 0 ? '' : '2025-06-18', $request['protocol']);
+        }
+    }
+
+    public function testSseResultCompletesWithoutWaitingForStreamClosure(): void
+    {
+        $rack = new McpRack($this->baseUrl.'/rack-open-stream', '', '', 1);
+        $rack->tools();
+        $start = microtime(true);
+        self::assertFalse($rack->call('catalog__lookup', (object) ['id' => 91001])->isError);
+        self::assertLessThan(1.0, microtime(true) - $start);
+    }
+
+    public function testSignedAggregateUriDoesNotNeedABearerButDiscoveryDoes(): void
+    {
+        $rack = new McpRack($this->baseUrl.'/rack', '', $this->baseUrl.'/rack/proxy/mcp/aggregate/signed-secret');
+        self::assertCount(2, $rack->tools());
+        foreach ($this->requests() as $request) {
+            self::assertSame('', $request['authorization']);
+            self::assertStringEndsWith('/signed-secret', $request['path']);
+        }
+        $this->expectException(LlmException::class);
+        $this->expectExceptionCode(64);
+        $rack->recommendedEngine();
+    }
+
+    public static function failures(): array
+    {
+        return [
+            ['rack-unauthorized', 77], ['rack-redirect', 64], ['rack-rpc-error', 65],
+            ['rack-bad-protocol', 65], ['rack-bad-session', 65], ['rack-wrong-id', 65], ['rack-repeated-cursor', 65],
+        ];
+    }
+
+    #[DataProvider('failures')]
+    public function testProtocolErrorsAreExplicitAndDoNotLeakServerMessages(string $scenario, int $code): void
+    {
+        try {
+            (new McpRack($this->baseUrl.'/'.$scenario, 'synthetic-rack-secret'))->tools();
+            self::fail('Expected MCP failure.');
+        } catch (LlmException $error) {
+            self::assertSame($code, $error->getCode());
+            self::assertStringNotContainsString('synthetic-rack-secret', $error->getMessage());
+            self::assertStringNotContainsString('synthetic-tool-secret', $error->getMessage());
+        }
+        self::assertEmpty(array_filter($this->requests(), static fn (array $r): bool => ($r['body']['method'] ?? '') === 'tools/call'));
+    }
+
+    public function testBearerCannotBeForwardedToADifferentAggregateOrigin(): void
+    {
+        $this->expectException(LlmException::class);
+        $this->expectExceptionCode(64);
+        new McpRack($this->baseUrl.'/rack', 'synthetic-rack-secret', 'http://127.0.0.1:1/proxy/mcp/aggregate');
+    }
+
+    public function testRemoteHttpRequiresExplicitInsecureOptIn(): void
+    {
+        try {
+            new McpRack('http://192.0.2.1', 'synthetic-rack-secret');
+            self::fail('Expected insecure transport rejection.');
+        } catch (LlmException $error) {
+            self::assertSame(64, $error->getCode());
+        }
+        self::assertInstanceOf(McpRack::class, new McpRack('http://192.0.2.1', 'synthetic-rack-secret', '', 180, true));
+        self::assertSame([], $this->requests());
+    }
+}

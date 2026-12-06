@@ -15,7 +15,8 @@ final class CredentialTest extends ServerTestCase
     public function testPrototypeCanBootstrapCoreInAFreshProcess(): void
     {
         $code = 'require '.var_export(__DIR__.'/../src/autoload.php', true).';'
-            .'exit(class_exists("MultiFlexi\\\\CredentialProtoType\\\\OpenAICompatibleLLM") ? 0 : 1);';
+            .'exit(class_exists("MultiFlexi\\\\CredentialProtoType\\\\OpenAICompatibleLLM")'
+            .' && class_exists("MultiFlexi\\\\CredentialProtoType\\\\MCPRack") ? 0 : 1);';
         $process = proc_open(
             [PHP_BINARY, '-r', $code],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
@@ -58,5 +59,23 @@ final class CredentialTest extends ServerTestCase
         self::assertSame('Bearer synthetic-test-token', $this->requests()[0]['authorization']);
         self::assertNull($this->requests()[0]['body']);
         self::assertStringNotContainsString('synthetic-test-token', $result->message);
+    }
+
+    public function testRackPrototypeUsesLoadedFieldsAndNeverExecutesTools(): void
+    {
+        $reflection = new \ReflectionClass(\MultiFlexi\CredentialProtoType\MCPRack::class);
+        $prototype = $reflection->newInstanceWithoutConstructor();
+        $fields = new ConfigFields('synthetic rack');
+        $fields->addField(new ConfigField('MCPRACK_BASE_URL', 'url', '', '', '', $this->baseUrl.'/rack'));
+        $fields->addField(new ConfigField('MCPRACK_TOKEN', 'password', '', '', '', 'synthetic-rack-secret'));
+        $reflection->getProperty('configFieldsProvided')->setValue($prototype, $fields);
+        $result = $prototype->checkAvailability();
+        self::assertSame(CredentialState::Available, $result->state);
+        self::assertCount(4, $this->requests());
+        foreach ($this->requests() as $request) {
+            self::assertNotSame('tools/call', $request['body']['method']);
+            self::assertSame('Bearer synthetic-rack-secret', $request['authorization']);
+        }
+        self::assertStringNotContainsString('synthetic-rack-secret', $result->message);
     }
 }

@@ -12,7 +12,7 @@ use Opis\JsonSchema\Validator;
  */
 final class Application
 {
-    public function run(bool $operationsSummary = false): int
+    public function run(bool $operationsSummary = false, bool $mcpRack = false): int
     {
         $started = microtime(true);
         $reportFile = self::env('RESULT_FILE', 'llm-report.json');
@@ -67,9 +67,31 @@ final class Application
                 }
                 $prompt .= "\n\n"._('The output must satisfy this JSON Schema:')."\n".Files::json($schemaData);
             }
-            $client = new Client(self::env('LLM_BASE_URL'), self::env('LLM_API_KEY'), $timeout);
-            $model = $client->resolveModel(self::env('LLM_MODEL'));
-            $response = $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json', $userPrompt);
+            $baseUrl = self::env('LLM_BASE_URL');
+            $apiKey = self::env('LLM_API_KEY');
+            $requestedModel = self::env('LLM_MODEL');
+            $agent = null;
+            if ($mcpRack) {
+                $rack = new McpRack(
+                    self::env('MCPRACK_BASE_URL'), self::env('MCPRACK_TOKEN'), self::env('MCPRACK_MCP_URL'),
+                    $timeout, self::boolean('MCPRACK_ALLOW_INSECURE'),
+                );
+                $agent = new Agent($rack, self::env('MCPRACK_ALLOWED_TOOLS'), self::integer('MCPRACK_MAX_TOOL_CALLS', 8, 1, 64));
+                if (self::boolean('MCPRACK_USE_RECOMMENDED_LLM')) {
+                    $engine = $rack->recommendedEngine();
+                    $baseUrl = $engine->base_url;
+                    $apiKey = $engine->api_key === 'none' ? '' : $engine->api_key;
+                    $requestedModel = $engine->model;
+                    if (isset($engine->max_output_tokens) && $maxTokens > $engine->max_output_tokens) {
+                        throw new LlmException(_('LLM_MAX_TOKENS exceeds the MCPRack recommended output budget. Lower it explicitly.'), 64);
+                    }
+                }
+            }
+            $client = new Client($baseUrl, $apiKey, $timeout);
+            $model = $client->resolveModel($requestedModel);
+            $response = $agent === null
+                ? $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json', $userPrompt)
+                : $agent->complete($client, $model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json', $userPrompt);
             $output = $response['content']."\n";
             if ($format === 'json') {
                 try {
@@ -157,6 +179,15 @@ final class Application
         $value = filter_var(self::env($key, (string) $default), FILTER_VALIDATE_INT);
         if ($value === false || $value < $minimum || $value > $maximum) {
             throw new LlmException(sprintf(_('%s must be an integer between %d and %d.'), $key, $minimum, $maximum), 64);
+        }
+        return $value;
+    }
+
+    private static function boolean(string $key): bool
+    {
+        $value = filter_var(self::env($key, '0'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($value === null) {
+            throw new LlmException(sprintf(_('%s must be a boolean (0 or 1).'), $key), 64);
         }
         return $value;
     }

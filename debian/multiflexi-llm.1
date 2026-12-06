@@ -2,7 +2,7 @@
 .SH NAME
 multiflexi-llm \- process a file using an OpenAI-compatible language model
 .SH SYNOPSIS
-.B multiflexi-llm [--operations-summary]
+.B multiflexi-llm [--operations-summary] [--mcprack]
 .br
 .B multiflexi-llm --help
 .SH DESCRIPTION
@@ -12,6 +12,9 @@ Credentials and documents are never printed to stdout or stderr.
 .PP
 The operations-summary mode also rejects job IDs absent from the input jobs
 array and requires review_required=true. It requires JSON output and a schema.
+.PP
+The opt-in mcprack mode uses aggregated MCP tools allowed by the RunTemplate.
+It can discover an OpenAI-compatible LLM from MCPRack. These flags may be combined.
 .SH ENVIRONMENT
 .TP
 .B LLM_BASE_URL
@@ -57,11 +60,46 @@ Answer path. Default: llm-output.txt, or llm-output.json in JSON mode.
 .TP
 .B RESULT_FILE
 Execution report path. Default: llm-report.json.
+.TP
+.B MCPRACK_BASE_URL
+Required in mcprack mode: rack base URL without /proxy/mcp/aggregate.
+.TP
+.B MCPRACK_TOKEN
+API token or already-issued OAuth access token. API scopes: proxy:access,
+plus config:read for discovery. OAuth scopes: mcp, plus mcprack:read.
+No interactive login or refresh-token handling.
+.TP
+.B MCPRACK_MCP_URL
+Optional full aggregate URI on the same rack, including a secret signed path token.
+Default: MCPRACK_BASE_URL/proxy/mcp/aggregate.
+.TP
+.B MCPRACK_ALLOW_INSECURE
+Default 0: require HTTPS or loopback. Set 1 only for a trusted private HTTP rack.
+.TP
+.B MCPRACK_USE_RECOMMENDED_LLM
+Default 0: keep the configured LLM. Set 1 to explicitly trust the rack's
+advertised endpoint, model and separate API key for prompts and tool data.
+These replace LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. No fallback.
+.TP
+.B MCPRACK_ALLOWED_TOOLS
+Required nonempty JSON array of exact aggregate tool names, such as
+["catalog__lookup"]. No wildcards. Listing a tool authorizes unattended execution.
+.TP
+.B MCPRACK_MAX_TOOL_CALLS
+Maximum total tool calls per job, from 1 to 64. Default 8.
+Arguments and results are limited to 64 KiB each. Tool schemas and arguments
+are validated before any call batch executes.
 .SH EXIT STATUS
 0 success; 64 configuration error; 65 invalid or incomplete response/data;
 66 unreadable input; 73 output/report write failure; 75 transient server or
 network error; 77 authentication failure.
+.PP
+After any tool submission, transient failures return 65 instead of 75 to
+prevent unsafe automatic retries. Review side effects before rerunning.
 .SH SECURITY
-No automatic cloud fallback, redirects, proxy use, tool execution, or retries.
+No automatic cloud fallback, redirects, proxy use, local shell execution or retries.
+Original non-agent modes reject tool calls. Only mcprack mode executes
+allowlisted tools. MCPRack credentials are never forwarded as the LLM API key.
+There is no rollback if tool execution succeeds but final-answer validation fails.
 Use HTTPS outside a trusted isolated network. Review generated recommendations
 before allowing downstream applications to change business data.

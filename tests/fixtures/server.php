@@ -8,9 +8,15 @@ $payload = file_get_contents('php://input');
 file_put_contents(getenv('MOCK_CAPTURE'), json_encode([
     'path' => $path,
     'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? '',
+    'session' => $_SERVER['HTTP_MCP_SESSION_ID'] ?? '',
+    'protocol' => $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] ?? '',
     'body' => $payload === '' ? null : json_decode($payload, true),
 ])."\n", FILE_APPEND);
 header('Content-Type: application/json');
+if (str_starts_with($scenario, 'rack') || str_starts_with($scenario, 'agent')) {
+    require __DIR__.'/mcprack.php';
+    return;
+}
 
 $status = match ($scenario) {
     'unauthorized' => 401,

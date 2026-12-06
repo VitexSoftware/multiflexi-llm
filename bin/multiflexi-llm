@@ -13,19 +13,27 @@ require_once is_file($developmentLoader)
     : '/usr/share/php/MultiFlexi/Llm/autoload.php';
 
 if ($argc === 2 && in_array($argv[1], ['--help', '-h'], true)) {
-    echo "Usage: multiflexi-llm [--operations-summary]\n"
+    echo "Usage: multiflexi-llm [--operations-summary] [--mcprack]\n"
         ."Required environment: LLM_BASE_URL and either LLM_PROMPT or INPUT_FILE\n"
         ."File-only jobs require LLM_SYSTEM_PROMPT; operations summaries require INPUT_FILE.\n"
         ."Optional: LLM_SYSTEM_PROMPT, LLM_API_KEY, LLM_MODEL, LLM_TEMPERATURE, LLM_MAX_TOKENS,\n"
         ."          LLM_TIMEOUT, LLM_RESPONSE_FORMAT, OUTPUT_SCHEMA_FILE,\n"
         ."          OUTPUT_FILE, RESULT_FILE\n"
+        ."MCPRack mode: MCPRACK_BASE_URL, MCPRACK_TOKEN, MCPRACK_ALLOWED_TOOLS (JSON array),\n"
+        ."              MCPRACK_MCP_URL, MCPRACK_MAX_TOOL_CALLS (default 8),\n"
+        ."              MCPRACK_ALLOW_INSECURE, MCPRACK_USE_RECOMMENDED_LLM (default 0).\n"
+        ."Recommended-LLM opt-in replaces LLM_BASE_URL, LLM_API_KEY and LLM_MODEL.\n"
         ."Output is stored in OUTPUT_FILE; stdout contains only execution status.\n";
     exit(0);
 }
-$operationsSummary = $argc === 2 && $argv[1] === '--operations-summary';
-if ($argc !== 1 && !$operationsSummary) {
+$arguments = array_slice($argv, 1);
+if (array_diff($arguments, ['--operations-summary', '--mcprack']) !== []
+    || count(array_unique($arguments)) !== count($arguments)) {
     fwrite(STDERR, "Unsupported arguments. Use --help; configure the job through environment variables.\n");
     exit(64);
 }
 
-exit((new \MultiFlexi\Llm\Application())->run($operationsSummary));
+exit((new \MultiFlexi\Llm\Application())->run(
+    in_array('--operations-summary', $arguments, true),
+    in_array('--mcprack', $arguments, true),
+));

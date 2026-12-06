@@ -1,0 +1,16 @@
+{
+    "$schema": "https://multiflexi.eu/schema/credential-prototype.json",
+    "uuid": "87a9fe39-9fb2-4f78-b7ef-09685cc9fbd3",
+    "code": "MCPRack",
+    "name": "MCPRack",
+    "description": "Aggregated MCP relay and optional recommended LLM discovery.",
+    "version": "0.1.0",
+    "logo": "OpenAICompatibleLLM.svg",
+    "tags": ["MCPRack", "LLM"],
+    "fields": [
+        {"keyword": "MCPRACK_BASE_URL", "type": "url", "name": "MCPRack URL", "description": "Rack base URL, without the aggregate relay suffix.", "required": true},
+        {"keyword": "MCPRACK_TOKEN", "type": "password", "name": "MCPRack token", "description": "API token or already-issued OAuth access token. Requires proxy:access and config:read for LLM discovery.", "required": false},
+        {"keyword": "MCPRACK_MCP_URL", "type": "password", "name": "Aggregate relay URL", "description": "Optional full aggregate URL on this rack, including a secret signed path token.", "required": false},
+        {"keyword": "MCPRACK_ALLOW_INSECURE", "type": "boolean", "name": "Allow private HTTP", "description": "Allow non-loopback HTTP only on a trusted private deployment. Default false.", "required": false}
+    ]
+}
