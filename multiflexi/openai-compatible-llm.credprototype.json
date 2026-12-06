@@ -1,14 +1,26 @@
 {
-    "$schema": "https://multiflexi.eu/schema/credential-prototype.json",
-    "uuid": "a09540ab-4377-41e1-a923-7ec036ebd668",
-    "code": "OpenAICompatibleLLM",
-    "name": "OpenAI-compatible LLM",
-    "description": "API endpoint and optional Bearer token for an OpenAI-compatible LLM server.",
-    "version": "0.1.0",
-    "logo": "OpenAICompatibleLLM.svg",
-    "tags": ["OpenAICompatibleLLM", "LLM"],
-    "fields": [
-        {"keyword": "LLM_BASE_URL", "type": "url", "name": "LLM API URL", "description": "HTTP(S) API base URL ending in /v1.", "required": true},
-        {"keyword": "LLM_API_KEY", "type": "password", "name": "LLM API key", "description": "Optional Bearer token. Leave empty for an unauthenticated local server.", "required": false}
-    ]
+  "$schema": "https://multiflexi.eu/schema/credential-prototype.json",
+  "uuid": "a09540ab-4377-41e1-a923-7ec036ebd668",
+  "code": "OpenAICompatibleLLM",
+  "name": "OpenAI-compatible LLM",
+  "description": "API endpoint and optional Bearer token for an OpenAI-compatible LLM server.",
+  "version": "0.1.0",
+  "logo": "OpenAICompatibleLLM.svg",
+  "tags": ["OpenAICompatibleLLM", "LLM"],
+  "fields": [
+    {
+      "keyword": "LLM_BASE_URL",
+      "type": "url",
+      "name": "LLM API URL",
+      "description": "HTTP(S) API base URL ending in /v1.",
+      "required": true
+    },
+    {
+      "keyword": "LLM_API_KEY",
+      "type": "password",
+      "name": "LLM API key",
+      "description": "Optional Bearer token. Leave empty for an unauthenticated local server.",
+      "required": false
+    }
+  ]
 }

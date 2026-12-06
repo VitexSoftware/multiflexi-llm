@@ -10,3 +10,4 @@
 /debian/*.debhelper.log
 /llm-output.*
 /llm-report.json
+/nbproject/private/

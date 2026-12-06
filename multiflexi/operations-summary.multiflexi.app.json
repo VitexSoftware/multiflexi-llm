@@ -1,62 +1,194 @@
 {
-    "$schema": "https://multiflexi.eu/schema/application.json",
-    "schemaVersion": "3.4.0",
-    "version": "0.1.0",
-    "uuid": "cd377f3e-ff7a-4c50-8b29-0d2cc628cb23",
-    "name": {"en": "LLM Operations Summary", "cs": "LLM souhrn provozu"},
-    "description": {
-        "en": "Generate a Czech operations summary from an explicitly supplied export of jobs and tasks. Findings remain recommendations for human review.",
-        "cs": "Vytvoří český souhrn provozu z dodaného exportu jobů a tasků. Zjištění zůstávají doporučeními pro lidskou kontrolu."
+  "$schema": "https://multiflexi.eu/schema/application.json",
+  "schemaVersion": "3.4.0",
+  "version": "0.1.0",
+  "uuid": "cd377f3e-ff7a-4c50-8b29-0d2cc628cb23",
+  "name": { "en": "LLM Operations Summary", "cs": "LLM souhrn provozu" },
+  "description": {
+    "en": "Generate a Czech operations summary from an explicitly supplied export of jobs and tasks. Findings remain recommendations for human review.",
+    "cs": "Vytvoří český souhrn provozu z dodaného exportu jobů a tasků. Zjištění zůstávají doporučeními pro lidskou kontrolu."
+  },
+  "executable": "multiflexi-llm",
+  "cmdparamsTemplate": "--operations-summary",
+  "image": "OpenAICompatibleLLM.svg",
+  "license": "MIT",
+  "tags": ["LLM", "Monitoring", "OpenAICompatibleLLM"],
+  "requirements": ["OpenAICompatibleLLM"],
+  "environment": {
+    "LLM_BASE_URL": {
+      "type": "url",
+      "category": "API",
+      "description": { "en": "API base URL ending in /v1." },
+      "required": true
     },
-    "executable": "multiflexi-llm",
-    "cmdparamsTemplate": "--operations-summary",
-    "image": "OpenAICompatibleLLM.svg",
-    "license": "MIT",
-    "tags": ["LLM", "Monitoring", "OpenAICompatibleLLM"],
-    "requirements": ["OpenAICompatibleLLM"],
-    "environment": {
-        "LLM_BASE_URL": {"type": "url", "category": "API", "description": {"en": "API base URL ending in /v1."}, "required": true},
-        "LLM_API_KEY": {"type": "password", "category": "Security", "description": {"en": "Optional Bearer token."}, "required": false},
-        "LLM_MODEL": {"type": "string", "category": "API", "description": {"en": "Server model ID. Leave empty only if one model is listed."}, "required": false},
-        "LLM_SYSTEM_PROMPT": {
-            "type": "text", "category": "Behavior", "description": {"en": "Operations summary instructions."}, "required": true,
-            "defval": "Write a concise Czech operations summary of the supplied jobs and tasks. Return JSON with summary (string), job_ids (array of integer IDs cited in the summary), recommendations (array of Czech strings), and review_required (always true). Use only source job IDs and facts. Distinguish observed errors from suspected causes. Do not claim that a failed task has been repaired. Do not execute actions."
-        },
-        "LLM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "Optional default user request for this RunTemplate, at most 64 KiB. INPUT_FILE remains required.", "cs": "Volitelný výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. INPUT_FILE zůstává povinný."}, "required": false, "defval": ""},
-        "INPUT_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "Explicit UTF-8 JSON export of jobs and tasks, at most 1 MiB."}, "required": true},
-        "LLM_TEMPERATURE": {"type": "float", "category": "Behavior", "description": {"en": "Temperature from 0 to 2."}, "required": false, "defval": "0.2"},
-        "LLM_MAX_TOKENS": {"type": "integer", "category": "Behavior", "description": {"en": "Output token budget, including model reasoning where applicable."}, "required": false, "defval": "4096"},
-        "LLM_TIMEOUT": {"type": "integer", "category": "Behavior", "description": {"en": "HTTP request timeout in seconds."}, "required": false, "defval": "300"},
-        "LLM_RESPONSE_FORMAT": {"type": "set", "category": "Behavior", "description": {"en": "Use json for the operations schema."}, "options": {"text": "Text", "json": "JSON"}, "required": true, "defval": "json"},
-        "OUTPUT_SCHEMA_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "Operations summary JSON Schema."}, "required": true, "defval": "/usr/share/doc/multiflexi-llm/examples/operations.schema.json"},
-        "OUTPUT_FILE": {"type": "string", "category": "Other", "description": {"en": "Answer artifact filename."}, "required": false, "defval": "llm-output.json"},
-        "RESULT_FILE": {"type": "string", "category": "Other", "description": {"en": "Separate MultiFlexi execution report."}, "required": false, "defval": "llm-report.json"}
+    "LLM_API_KEY": {
+      "type": "password",
+      "category": "Security",
+      "description": { "en": "Optional Bearer token." },
+      "required": false
     },
-    "consumes": {
-        "source": {"format": "json", "target": "INPUT_FILE", "required": true, "description": {"en": "Explicit export supplied by an upstream job."}}
+    "LLM_MODEL": {
+      "type": "string",
+      "category": "API",
+      "description": {
+        "en": "Server model ID. Leave empty only if one model is listed."
+      },
+      "required": false
     },
-    "produces": {
-        "answer": {
-            "format": "json",
-            "patterns": ["^llm-output\\.json$"],
-            "description": {"en": "Czech operations recommendations, not automatic remediation."},
-            "fields": {
-                "summary": {"type": "string"},
-                "review_required": {"type": "boolean"}
-            }
-        }
+    "LLM_SYSTEM_PROMPT": {
+      "type": "text",
+      "category": "Behavior",
+      "description": { "en": "Operations summary instructions." },
+      "required": true,
+      "defval": "Write a concise Czech operations summary of the supplied jobs and tasks. Return JSON with summary (string), job_ids (array of integer IDs cited in the summary), recommendations (array of Czech strings), and review_required (always true). Use only source job IDs and facts. Distinguish observed errors from suspected causes. Do not claim that a failed task has been repaired. Do not execute actions."
     },
-    "artifacts": [
-        {"name": "Operations summary", "path": "^llm-output\\.json$", "type": "file", "description": {"en": "Validated Czech summary for human review."}},
-        {"name": "LLM execution report", "path": "^llm-report\\.json$", "type": "file", "description": {"en": "Execution status and token metrics."}}
-    ],
-    "exitCodes": {
-        "0": {"description": {"en": "Summary generated and validated; source incidents may still be unresolved."}, "severity": "success", "retry": false},
-        "64": {"description": {"en": "Invalid configuration or API endpoint."}, "severity": "error", "retry": false},
-        "65": {"description": {"en": "Invalid input, JSON, schema result or incomplete model answer."}, "severity": "error", "retry": false},
-        "66": {"description": {"en": "Input or schema file is not readable."}, "severity": "error", "retry": false},
-        "73": {"description": {"en": "Cannot write the answer or execution report."}, "severity": "error", "retry": false},
-        "75": {"description": {"en": "Temporary server, network, timeout or rate-limit error."}, "severity": "warning", "retry": true},
-        "77": {"description": {"en": "LLM authentication failed."}, "severity": "error", "retry": false}
+    "LLM_PROMPT": {
+      "type": "text",
+      "category": "Behavior",
+      "description": {
+        "en": "Optional default user request for this RunTemplate, at most 64 KiB. INPUT_FILE remains required.",
+        "cs": "Volitelný výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. INPUT_FILE zůstává povinný."
+      },
+      "required": false,
+      "defval": ""
+    },
+    "INPUT_FILE": {
+      "type": "file-path",
+      "category": "Behavior",
+      "description": {
+        "en": "Explicit UTF-8 JSON export of jobs and tasks, at most 1 MiB."
+      },
+      "required": true
+    },
+    "LLM_TEMPERATURE": {
+      "type": "float",
+      "category": "Behavior",
+      "description": { "en": "Temperature from 0 to 2." },
+      "required": false,
+      "defval": "0.2"
+    },
+    "LLM_MAX_TOKENS": {
+      "type": "integer",
+      "category": "Behavior",
+      "description": {
+        "en": "Output token budget, including model reasoning where applicable."
+      },
+      "required": false,
+      "defval": "4096"
+    },
+    "LLM_TIMEOUT": {
+      "type": "integer",
+      "category": "Behavior",
+      "description": { "en": "HTTP request timeout in seconds." },
+      "required": false,
+      "defval": "300"
+    },
+    "LLM_RESPONSE_FORMAT": {
+      "type": "set",
+      "category": "Behavior",
+      "description": { "en": "Use json for the operations schema." },
+      "options": { "text": "Text", "json": "JSON" },
+      "required": true,
+      "defval": "json"
+    },
+    "OUTPUT_SCHEMA_FILE": {
+      "type": "file-path",
+      "category": "Behavior",
+      "description": { "en": "Operations summary JSON Schema." },
+      "required": true,
+      "defval": "/usr/share/doc/multiflexi-llm/examples/operations.schema.json"
+    },
+    "OUTPUT_FILE": {
+      "type": "string",
+      "category": "Other",
+      "description": { "en": "Answer artifact filename." },
+      "required": false,
+      "defval": "llm-output.json"
+    },
+    "RESULT_FILE": {
+      "type": "string",
+      "category": "Other",
+      "description": { "en": "Separate MultiFlexi execution report." },
+      "required": false,
+      "defval": "llm-report.json"
     }
+  },
+  "consumes": {
+    "source": {
+      "format": "json",
+      "target": "INPUT_FILE",
+      "required": true,
+      "description": { "en": "Explicit export supplied by an upstream job." }
+    }
+  },
+  "produces": {
+    "answer": {
+      "format": "json",
+      "patterns": ["^llm-output\\.json$"],
+      "description": {
+        "en": "Czech operations recommendations, not automatic remediation."
+      },
+      "fields": {
+        "summary": { "type": "string" },
+        "review_required": { "type": "boolean" }
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "name": "Operations summary",
+      "path": "^llm-output\\.json$",
+      "type": "file",
+      "description": { "en": "Validated Czech summary for human review." }
+    },
+    {
+      "name": "LLM execution report",
+      "path": "^llm-report\\.json$",
+      "type": "file",
+      "description": { "en": "Execution status and token metrics." }
+    }
+  ],
+  "exitCodes": {
+    "0": {
+      "description": {
+        "en": "Summary generated and validated; source incidents may still be unresolved."
+      },
+      "severity": "success",
+      "retry": false
+    },
+    "64": {
+      "description": { "en": "Invalid configuration or API endpoint." },
+      "severity": "error",
+      "retry": false
+    },
+    "65": {
+      "description": {
+        "en": "Invalid input, JSON, schema result or incomplete model answer."
+      },
+      "severity": "error",
+      "retry": false
+    },
+    "66": {
+      "description": { "en": "Input or schema file is not readable." },
+      "severity": "error",
+      "retry": false
+    },
+    "73": {
+      "description": { "en": "Cannot write the answer or execution report." },
+      "severity": "error",
+      "retry": false
+    },
+    "75": {
+      "description": {
+        "en": "Temporary server, network, timeout or rate-limit error."
+      },
+      "severity": "warning",
+      "retry": true
+    },
+    "77": {
+      "description": { "en": "LLM authentication failed." },
+      "severity": "error",
+      "retry": false
+    }
+  }
 }

@@ -1,51 +1,194 @@
 {
-    "$schema": "https://multiflexi.eu/schema/application.json",
-    "schemaVersion": "3.4.0",
-    "version": "0.1.0",
-    "uuid": "7c6b072b-53c7-45fa-9532-32c91eab6fca",
-    "name": {"en": "LLM File Processor", "cs": "Zpracování souboru pomocí LLM"},
-    "description": {
-        "en": "Run a configured prompt or process a UTF-8 file with an OpenAI-compatible LLM and preserve the validated answer as an artifact.",
-        "cs": "Spustí nastavený prompt nebo zpracuje soubor UTF-8 pomocí OpenAI-compatible LLM a uloží ověřenou odpověď jako artefakt."
+  "$schema": "https://multiflexi.eu/schema/application.json",
+  "schemaVersion": "3.4.0",
+  "version": "0.1.0",
+  "uuid": "7c6b072b-53c7-45fa-9532-32c91eab6fca",
+  "name": { "en": "LLM File Processor", "cs": "Zpracování souboru pomocí LLM" },
+  "description": {
+    "en": "Run a configured prompt or process a UTF-8 file with an OpenAI-compatible LLM and preserve the validated answer as an artifact.",
+    "cs": "Spustí nastavený prompt nebo zpracuje soubor UTF-8 pomocí OpenAI-compatible LLM a uloží ověřenou odpověď jako artefakt."
+  },
+  "executable": "multiflexi-llm",
+  "cmdparamsTemplate": "",
+  "image": "OpenAICompatibleLLM.svg",
+  "license": "MIT",
+  "tags": ["LLM", "AI", "OpenAICompatibleLLM"],
+  "requirements": ["OpenAICompatibleLLM"],
+  "environment": {
+    "LLM_BASE_URL": {
+      "type": "url",
+      "category": "API",
+      "description": { "en": "API base URL ending in /v1." },
+      "required": true
     },
-    "executable": "multiflexi-llm",
-    "cmdparamsTemplate": "",
-    "image": "OpenAICompatibleLLM.svg",
-    "license": "MIT",
-    "tags": ["LLM", "AI", "OpenAICompatibleLLM"],
-    "requirements": ["OpenAICompatibleLLM"],
-    "environment": {
-        "LLM_BASE_URL": {"type": "url", "category": "API", "description": {"en": "API base URL ending in /v1."}, "required": true},
-        "LLM_API_KEY": {"type": "password", "category": "Security", "description": {"en": "Optional Bearer token."}, "required": false},
-        "LLM_MODEL": {"type": "string", "category": "API", "description": {"en": "Server model ID. Leave empty only if the server lists one model."}, "required": false},
-        "LLM_SYSTEM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "System instructions, at most 64 KiB. Required for file-only jobs; optional when LLM_PROMPT is supplied."}, "required": false},
-        "LLM_PROMPT": {"type": "text", "category": "Behavior", "description": {"en": "Default user request for this RunTemplate, at most 64 KiB. May run without INPUT_FILE.", "cs": "Výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. Lze spustit bez INPUT_FILE."}, "required": false, "defval": ""},
-        "INPUT_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "UTF-8 source text or JSON, at most 1 MiB. Required when LLM_PROMPT is empty."}, "required": false},
-        "LLM_TEMPERATURE": {"type": "float", "category": "Behavior", "description": {"en": "Temperature from 0 to 2."}, "required": false, "defval": "0.2"},
-        "LLM_MAX_TOKENS": {"type": "integer", "category": "Behavior", "description": {"en": "Output token budget from 1 to 131072; the server may impose a lower limit."}, "required": false, "defval": "2048"},
-        "LLM_TIMEOUT": {"type": "integer", "category": "Behavior", "description": {"en": "HTTP request timeout from 1 to 3600 seconds."}, "required": false, "defval": "180"},
-        "LLM_RESPONSE_FORMAT": {"type": "set", "category": "Behavior", "description": {"en": "Answer format. A schema requires json."}, "options": {"text": "Text", "json": "JSON"}, "required": false, "defval": "text"},
-        "OUTPUT_SCHEMA_FILE": {"type": "file-path", "category": "Behavior", "description": {"en": "Optional local JSON Schema for JSON answers."}, "required": false},
-        "OUTPUT_FILE": {"type": "string", "category": "Other", "description": {"en": "Answer artifact filename. Keep a llm-output.txt or llm-output.json basename."}, "required": false, "defval": "llm-output.txt"},
-        "RESULT_FILE": {"type": "string", "category": "Other", "description": {"en": "Separate MultiFlexi execution report."}, "required": false, "defval": "llm-report.json"}
+    "LLM_API_KEY": {
+      "type": "password",
+      "category": "Security",
+      "description": { "en": "Optional Bearer token." },
+      "required": false
     },
-    "consumes": {
-        "source": {"format": "file", "target": "INPUT_FILE", "required": false, "description": {"en": "Optional source document or upstream job artifact."}}
+    "LLM_MODEL": {
+      "type": "string",
+      "category": "API",
+      "description": {
+        "en": "Server model ID. Leave empty only if the server lists one model."
+      },
+      "required": false
     },
-    "produces": {
-        "answer": {"format": "file", "patterns": ["^llm-output\\.(txt|json)$"], "description": {"en": "Validated model answer."}}
+    "LLM_SYSTEM_PROMPT": {
+      "type": "text",
+      "category": "Behavior",
+      "description": {
+        "en": "System instructions, at most 64 KiB. Required for file-only jobs; optional when LLM_PROMPT is supplied."
+      },
+      "required": false
     },
-    "artifacts": [
-        {"name": "LLM answer", "path": "^llm-output\\.(txt|json)$", "type": "file", "description": {"en": "The model answer. May contain sensitive source data."}},
-        {"name": "LLM execution report", "path": "^llm-report\\.json$", "type": "file", "description": {"en": "Execution status and token metrics, without prompts or tokens."}}
-    ],
-    "exitCodes": {
-        "0": {"description": {"en": "Answer generated and validated."}, "severity": "success", "retry": false},
-        "64": {"description": {"en": "Invalid configuration or API endpoint."}, "severity": "error", "retry": false},
-        "65": {"description": {"en": "Invalid input, JSON, schema result or incomplete model answer."}, "severity": "error", "retry": false},
-        "66": {"description": {"en": "Input or schema file is not readable."}, "severity": "error", "retry": false},
-        "73": {"description": {"en": "Cannot write the answer or execution report."}, "severity": "error", "retry": false},
-        "75": {"description": {"en": "Temporary server, network, timeout or rate-limit error."}, "severity": "warning", "retry": true},
-        "77": {"description": {"en": "LLM authentication failed."}, "severity": "error", "retry": false}
+    "LLM_PROMPT": {
+      "type": "text",
+      "category": "Behavior",
+      "description": {
+        "en": "Default user request for this RunTemplate, at most 64 KiB. May run without INPUT_FILE.",
+        "cs": "Výchozí uživatelský požadavek pro tento RunTemplate, nejvýše 64 KiB. Lze spustit bez INPUT_FILE."
+      },
+      "required": false,
+      "defval": ""
+    },
+    "INPUT_FILE": {
+      "type": "file-path",
+      "category": "Behavior",
+      "description": {
+        "en": "UTF-8 source text or JSON, at most 1 MiB. Required when LLM_PROMPT is empty."
+      },
+      "required": false
+    },
+    "LLM_TEMPERATURE": {
+      "type": "float",
+      "category": "Behavior",
+      "description": { "en": "Temperature from 0 to 2." },
+      "required": false,
+      "defval": "0.2"
+    },
+    "LLM_MAX_TOKENS": {
+      "type": "integer",
+      "category": "Behavior",
+      "description": {
+        "en": "Output token budget from 1 to 131072; the server may impose a lower limit."
+      },
+      "required": false,
+      "defval": "2048"
+    },
+    "LLM_TIMEOUT": {
+      "type": "integer",
+      "category": "Behavior",
+      "description": { "en": "HTTP request timeout from 1 to 3600 seconds." },
+      "required": false,
+      "defval": "180"
+    },
+    "LLM_RESPONSE_FORMAT": {
+      "type": "set",
+      "category": "Behavior",
+      "description": { "en": "Answer format. A schema requires json." },
+      "options": { "text": "Text", "json": "JSON" },
+      "required": false,
+      "defval": "text"
+    },
+    "OUTPUT_SCHEMA_FILE": {
+      "type": "file-path",
+      "category": "Behavior",
+      "description": { "en": "Optional local JSON Schema for JSON answers." },
+      "required": false
+    },
+    "OUTPUT_FILE": {
+      "type": "string",
+      "category": "Other",
+      "description": {
+        "en": "Answer artifact filename. Keep a llm-output.txt or llm-output.json basename."
+      },
+      "required": false,
+      "defval": "llm-output.txt"
+    },
+    "RESULT_FILE": {
+      "type": "string",
+      "category": "Other",
+      "description": { "en": "Separate MultiFlexi execution report." },
+      "required": false,
+      "defval": "llm-report.json"
     }
+  },
+  "consumes": {
+    "source": {
+      "format": "file",
+      "target": "INPUT_FILE",
+      "required": false,
+      "description": {
+        "en": "Optional source document or upstream job artifact."
+      }
+    }
+  },
+  "produces": {
+    "answer": {
+      "format": "file",
+      "patterns": ["^llm-output\\.(txt|json)$"],
+      "description": { "en": "Validated model answer." }
+    }
+  },
+  "artifacts": [
+    {
+      "name": "LLM answer",
+      "path": "^llm-output\\.(txt|json)$",
+      "type": "file",
+      "description": {
+        "en": "The model answer. May contain sensitive source data."
+      }
+    },
+    {
+      "name": "LLM execution report",
+      "path": "^llm-report\\.json$",
+      "type": "file",
+      "description": {
+        "en": "Execution status and token metrics, without prompts or tokens."
+      }
+    }
+  ],
+  "exitCodes": {
+    "0": {
+      "description": { "en": "Answer generated and validated." },
+      "severity": "success",
+      "retry": false
+    },
+    "64": {
+      "description": { "en": "Invalid configuration or API endpoint." },
+      "severity": "error",
+      "retry": false
+    },
+    "65": {
+      "description": {
+        "en": "Invalid input, JSON, schema result or incomplete model answer."
+      },
+      "severity": "error",
+      "retry": false
+    },
+    "66": {
+      "description": { "en": "Input or schema file is not readable." },
+      "severity": "error",
+      "retry": false
+    },
+    "73": {
+      "description": { "en": "Cannot write the answer or execution report." },
+      "severity": "error",
+      "retry": false
+    },
+    "75": {
+      "description": {
+        "en": "Temporary server, network, timeout or rate-limit error."
+      },
+      "severity": "warning",
+      "retry": true
+    },
+    "77": {
+      "description": { "en": "LLM authentication failed." },
+      "severity": "error",
+      "retry": false
+    }
+  }
 }
