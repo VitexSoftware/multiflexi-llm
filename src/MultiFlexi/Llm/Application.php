@@ -12,6 +12,8 @@ use Opis\JsonSchema\Validator;
  */
 final class Application
 {
+    private const OPERATIONS_SUMMARY_PROMPT = "Write a concise Czech operations summary of the supplied jobs and tasks. Return JSON with summary (string), job_ids (array of integer IDs cited in the summary), recommendations (array of Czech strings), and review_required (always true). Use only source job IDs and facts. Distinguish observed errors from suspected causes. Do not claim that a failed task has been repaired. Do not execute actions.";
+
     public function run(bool $operationsSummary = false, bool $mcpRack = false): int
     {
         $started = microtime(true);
@@ -28,7 +30,9 @@ final class Application
             }
             $canReport = true;
             $userPrompt = self::env('LLM_PROMPT');
-            $prompt = self::env('LLM_SYSTEM_PROMPT', $userPrompt !== '' ? _('Respond to the user request clearly and accurately.') : '');
+            $prompt = self::env('LLM_SYSTEM_PROMPT', $operationsSummary
+                ? self::OPERATIONS_SUMMARY_PROMPT
+                : ($userPrompt !== '' ? _('Respond to the user request clearly and accurately.') : ''));
             if ($inputFile === '' && ($operationsSummary || $userPrompt === '')) {
                 throw new LlmException($operationsSummary
                     ? _('INPUT_FILE is required for operations summaries.')

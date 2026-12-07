@@ -76,6 +76,33 @@ final class ApplicationTest extends ServerTestCase
         self::assertStringContainsString('synthetic confidential input', $messages[2]['content']);
     }
 
+    public function testOperationsSummaryUsesBuiltInPromptWhenSystemPromptIsEmpty(): void
+    {
+        $result = $this->command(['LLM_SYSTEM_PROMPT' => ''], true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertStringStartsWith(
+            'Write a concise Czech operations summary of the supplied jobs and tasks.',
+            $this->requests()[1]['body']['messages'][0]['content'],
+        );
+    }
+
+    /**
+     * MultiFlexi stores defaults in conffield.defval, a varchar(256) column.
+     */
+    public function testApplicationDefaultValuesFitTheDatabaseColumn(): void
+    {
+        $files = glob(__DIR__.'/../multiflexi/*.app.json');
+        self::assertNotEmpty($files);
+        foreach ($files as $file) {
+            $app = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+            foreach ($app['environment'] ?? [] as $key => $field) {
+                if (\array_key_exists('defval', $field)) {
+                    self::assertLessThanOrEqual(256, mb_strlen((string) $field['defval']), basename($file).': '.$key);
+                }
+            }
+        }
+    }
+
     public function testOperationsSummaryStillRequiresSourceJobsWhenPromptIsSupplied(): void
     {
         $result = $this->command(['LLM_PROMPT' => 'Summarize failures.', 'INPUT_FILE' => ''], true);

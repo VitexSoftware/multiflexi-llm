@@ -38,9 +38,10 @@
     "LLM_SYSTEM_PROMPT": {
       "type": "text",
       "category": "Behavior",
-      "description": { "en": "Operations summary instructions." },
-      "required": true,
-      "defval": "Write a concise Czech operations summary of the supplied jobs and tasks. Return JSON with summary (string), job_ids (array of integer IDs cited in the summary), recommendations (array of Czech strings), and review_required (always true). Use only source job IDs and facts. Distinguish observed errors from suspected causes. Do not claim that a failed task has been repaired. Do not execute actions."
+      "description": {
+        "en": "Operations summary instructions. Leave empty to use the built-in prompt."
+      },
+      "required": false
     },
     "LLM_PROMPT": {
       "type": "text",

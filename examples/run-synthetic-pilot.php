@@ -27,6 +27,8 @@ try {
     exit(65);
 }
 $environment = getenv();
+// An empty value selects the built-in operations summary instructions.
+unset($environment['LLM_SYSTEM_PROMPT']);
 foreach ($definition['environment'] as $key => $field) {
     if (isset($field['defval'])) {
         $environment[$key] = (string) $field['defval'];
