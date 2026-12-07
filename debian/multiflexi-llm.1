@@ -1,6 +1,6 @@
 .TH MULTIFLEXI-LLM 1 "December 2026" "MultiFlexi LLM 0.1.0"
 .SH NAME
-multiflexi-llm \- process a file using an OpenAI-compatible language model
+multiflexi-llm \- run a prompt or process a file using an OpenAI-compatible language model
 .SH SYNOPSIS
 .B multiflexi-llm [--operations-summary] [--mcprack]
 .br
@@ -10,11 +10,26 @@ Run a user prompt or read an input file, call the chat completions endpoint, and
 the answer and a separate MultiFlexi execution report.
 Credentials and documents are never printed to stdout or stderr.
 .PP
-The operations-summary mode also rejects job IDs absent from the input jobs
-array and requires review_required=true. It requires JSON output and a schema.
+The program is configured only through environment variables. MultiFlexi sets
+them from the RunTemplate and its credentials before it starts the job.
+.SH OPTIONS
+.TP
+.B \-\-operations\-summary
+Write a Czech operations summary of the jobs listed in INPUT_FILE. This mode
+rejects job IDs absent from the input jobs array and requires
+review_required=true. It requires JSON output and OUTPUT_SCHEMA_FILE. When
+LLM_SYSTEM_PROMPT is empty, it uses its built-in summary instructions.
+.TP
+.B \-\-mcprack
+Opt in to aggregated MCP tools allowed by the RunTemplate. The model can call
+only the tools listed in MCPRACK_ALLOWED_TOOLS. This mode can also discover an
+OpenAI-compatible LLM from MCPRack.
+.TP
+.BR \-h ", " \-\-help
+Print a short usage summary and exit.
 .PP
-The opt-in mcprack mode uses aggregated MCP tools allowed by the RunTemplate.
-It can discover an OpenAI-compatible LLM from MCPRack. These flags may be combined.
+You can combine \-\-operations\-summary and \-\-mcprack. Any other argument
+is rejected with exit status 64.
 .SH ENVIRONMENT
 .TP
 .B LLM_BASE_URL
@@ -27,9 +42,10 @@ Optional Bearer token.
 Model ID from /models. May be omitted only when exactly one model is listed.
 .TP
 .B LLM_SYSTEM_PROMPT
-System instructions, at most 64 KiB. Required for file-only jobs. When
-LLM_PROMPT is supplied and system instructions are omitted, use the built-in
-instruction to respond clearly and accurately.
+System instructions, at most 64 KiB. Required for file-only jobs in generic
+mode. When LLM_PROMPT is supplied and system instructions are omitted, use the
+built-in instruction to respond clearly and accurately. In operations-summary
+mode, an empty value selects the built-in summary instructions.
 .TP
 .B LLM_PROMPT
 Optional default user request for the RunTemplate, at most 64 KiB.
@@ -96,6 +112,38 @@ network error; 77 authentication failure.
 .PP
 After any tool submission, transient failures return 65 instead of 75 to
 prevent unsafe automatic retries. Review side effects before rerunning.
+.SH FILES
+.TP
+.I /usr/lib/multiflexi-llm/multiflexi/*.app.json
+MultiFlexi application definitions: LLM File Processor, LLM Operations
+Summary and MCPRack LLM Agent. The package imports them on installation.
+.TP
+.I /usr/share/multiflexi/*.credprototype.json
+OpenAICompatibleLLM and MCPRack credential prototypes.
+.TP
+.I /usr/share/doc/multiflexi\-llm/examples/
+Synthetic operations input, its output schema and the run\-synthetic\-pilot.php helper.
+.SH EXAMPLES
+Answer a prompt without an input file:
+.PP
+.nf
+.RS
+LLM_BASE_URL=http://localhost:8080/v1 \\
+LLM_PROMPT='Describe three uses of LLMs in MultiFlexi.' \\
+multiflexi\-llm
+.RE
+.fi
+.PP
+Summarize a jobs export with the built-in operations instructions:
+.PP
+.nf
+.RS
+LLM_BASE_URL=http://localhost:8080/v1 \\
+INPUT_FILE=operations.json \\
+OUTPUT_SCHEMA_FILE=/usr/share/doc/multiflexi\-llm/examples/operations.schema.json \\
+multiflexi\-llm \-\-operations\-summary
+.RE
+.fi
 .SH SECURITY
 No automatic cloud fallback, redirects, proxy use, local shell execution or retries.
 Original non-agent modes reject tool calls. Only mcprack mode executes
@@ -103,3 +151,8 @@ allowlisted tools. MCPRack credentials are never forwarded as the LLM API key.
 There is no rollback if tool execution succeeds but final-answer validation fails.
 Use HTTPS outside a trusted isolated network. Review generated recommendations
 before allowing downstream applications to change business data.
+.SH SEE ALSO
+.BR multiflexi\-cli (1),
+.BR multiflexi\-executor (8)
+.PP
+https://multiflexi.readthedocs.io/en/latest/integrations/llm.html

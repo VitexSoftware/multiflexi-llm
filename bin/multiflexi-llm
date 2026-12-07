@@ -15,7 +15,8 @@ require_once is_file($developmentLoader)
 if ($argc === 2 && in_array($argv[1], ['--help', '-h'], true)) {
     echo "Usage: multiflexi-llm [--operations-summary] [--mcprack]\n"
         ."Required environment: LLM_BASE_URL and either LLM_PROMPT or INPUT_FILE\n"
-        ."File-only jobs require LLM_SYSTEM_PROMPT; operations summaries require INPUT_FILE.\n"
+        ."Generic file-only jobs require LLM_SYSTEM_PROMPT; operations summaries require INPUT_FILE\n"
+        ."and use built-in instructions when LLM_SYSTEM_PROMPT is empty.\n"
         ."Optional: LLM_SYSTEM_PROMPT, LLM_API_KEY, LLM_MODEL, LLM_TEMPERATURE, LLM_MAX_TOKENS,\n"
         ."          LLM_TIMEOUT, LLM_RESPONSE_FORMAT, OUTPUT_SCHEMA_FILE,\n"
         ."          OUTPUT_FILE, RESULT_FILE\n"
