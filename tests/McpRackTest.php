@@ -76,6 +76,41 @@ final class McpRackTest extends ServerTestCase
         self::assertEmpty(array_filter($this->requests(), static fn (array $r): bool => ($r['body']['method'] ?? '') === 'tools/call'));
     }
 
+    public function testPresetSelectsItsOwnAggregate(): void
+    {
+        $rack = new McpRack($this->baseUrl.'/rack', 'synthetic-rack-secret', '', 180, false, '7');
+        self::assertCount(2, $rack->tools());
+        foreach ($this->requests() as $request) {
+            self::assertStringEndsWith('/proxy/mcp/aggregate/p/7', $request['path']);
+        }
+        $signed = new McpRack($this->baseUrl.'/rack', '', $this->baseUrl.'/rack/proxy/mcp/aggregate/signed-secret', 180, false, '7');
+        self::assertCount(2, $signed->tools());
+        self::assertStringEndsWith('/proxy/mcp/aggregate/signed-secret/p/7', $this->requests()[array_key_last($this->requests())]['path']);
+    }
+
+    public static function invalidAggregates(): array
+    {
+        return [
+            ['/rack/proxy/mcp/aggregate/', ''], ['/rack/proxy/mcp/aggregate/a/b', ''], ['/rack/proxy/mcp/aggregate/p/0', ''],
+            ['/rack/proxy/mcp/aggregate/p/x', ''], ['/rack/proxy/mcp/aggregate/p/3', '4'], ['/rack/proxy/mcp/aggregate', 'abc'],
+            ['/rack/proxy/mcp/aggregate', '0'], ['/rack/proxy/mcp/aggregateX', ''],
+        ];
+    }
+
+    #[DataProvider('invalidAggregates')]
+    public function testOnlyTheAggregateWithTokenAndPresetIsAccepted(string $path, string $preset): void
+    {
+        $this->expectException(LlmException::class);
+        $this->expectExceptionCode(64);
+        new McpRack($this->baseUrl.'/rack', 'synthetic-rack-secret', $this->baseUrl.$path, 180, false, $preset);
+    }
+
+    public function testPresetInTheUrlIsAccepted(): void
+    {
+        self::assertInstanceOf(McpRack::class, new McpRack($this->baseUrl.'/rack', 'x', $this->baseUrl.'/rack/proxy/mcp/aggregate/p/12'));
+        self::assertInstanceOf(McpRack::class, new McpRack($this->baseUrl.'/rack', 'x', $this->baseUrl.'/rack/proxy/mcp/aggregate/tok/p/12'));
+    }
+
     public function testBearerCannotBeForwardedToADifferentAggregateOrigin(): void
     {
         $this->expectException(LlmException::class);

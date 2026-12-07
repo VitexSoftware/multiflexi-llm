@@ -15,18 +15,27 @@ final class McpRack
     private ?string $protocol = null;
     private int $nextId = 1;
 
-    public function __construct(string $baseUrl, private string $token = '', string $mcpUrl = '', private int $timeout = 180, bool $allowInsecure = false)
+    public function __construct(string $baseUrl, private string $token = '', string $mcpUrl = '', private int $timeout = 180, bool $allowInsecure = false, string $preset = '')
     {
         Http::assertUrl($baseUrl, 'MCPRACK_BASE_URL');
         $this->baseUrl = rtrim($baseUrl, '/');
         $aggregate = $this->baseUrl.'/proxy/mcp/aggregate';
         $this->mcpUrl = $mcpUrl === '' ? $aggregate : $mcpUrl;
         Http::assertUrl($this->mcpUrl, 'MCPRACK_MCP_URL');
-        if ($this->mcpUrl !== $aggregate
-            && (!str_starts_with($this->mcpUrl, $aggregate.'/')
-                || str_contains(substr($this->mcpUrl, strlen($aggregate) + 1), '/')
-                || strlen($this->mcpUrl) === strlen($aggregate) + 1)) {
-            throw new LlmException(_('MCPRACK_MCP_URL must be the aggregate relay on MCPRACK_BASE_URL, optionally with a signed path token.'), 64);
+        // The aggregate, optionally with a signed path token and/or a preset
+        // (a named server subset with its own aggregate: .../p/<id>).
+        $tail = $this->mcpUrl === $aggregate ? '' : (str_starts_with($this->mcpUrl, $aggregate.'/') ? substr($this->mcpUrl, strlen($aggregate)) : null);
+        if ($tail === null || preg_match('~^(?:/(?!p/)[^/]+)?(?:/p/[1-9][0-9]{0,8})?$~D', $tail) !== 1) {
+            throw new LlmException(_('MCPRACK_MCP_URL must be the aggregate relay on MCPRACK_BASE_URL, optionally with a signed path token and a preset.'), 64);
+        }
+        if ($preset !== '') {
+            if (preg_match('/^[1-9][0-9]{0,8}$/D', $preset) !== 1) {
+                throw new LlmException(_('MCPRACK_PRESET must be the numeric id of an MCPRack preset.'), 64);
+            }
+            if (str_contains($tail, '/p/')) {
+                throw new LlmException(_('Set the preset either in MCPRACK_MCP_URL or in MCPRACK_PRESET, not in both.'), 64);
+            }
+            $this->mcpUrl .= '/p/'.$preset;
         }
         $parts = parse_url($this->baseUrl);
         if (!$allowInsecure && $parts['scheme'] !== 'https'

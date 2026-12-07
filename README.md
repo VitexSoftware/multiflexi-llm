@@ -157,6 +157,7 @@ Without this flag, MCPRack configuration is ignored and no rack is contacted.
 | `MCPRACK_BASE_URL` | Required rack base URL, without `/proxy/mcp/aggregate` |
 | `MCPRACK_TOKEN` | API token or already-issued OAuth access token; separate from `LLM_API_KEY` |
 | `MCPRACK_MCP_URL` | Optional full aggregate URI on the same rack; signed path tokens are secrets |
+| `MCPRACK_PRESET` | Optional MCPRack preset id: the agent uses that preset's aggregate (`/proxy/mcp/aggregate/p/<id>`), i.e. only the preset's subscribed servers, so the inventory stays under 256 tools |
 | `MCPRACK_ALLOW_INSECURE` | `0`; HTTPS or loopback required unless explicitly set to `1` |
 | `MCPRACK_USE_RECOMMENDED_LLM` | `0`; explicit opt-in to send job/tool data to the advertised engine |
 | `MCPRACK_ALLOWED_TOOLS` | Required JSON array of 1–256 exact aggregate names; no wildcards |

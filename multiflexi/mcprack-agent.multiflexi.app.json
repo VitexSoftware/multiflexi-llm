@@ -1,7 +1,7 @@
 {
   "$schema": "https://multiflexi.eu/schema/application.json",
   "schemaVersion": "3.4.0",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "uuid": "966e50d7-b736-4256-9fd5-bc9c5ee41441",
   "name": { "en": "MCPRack LLM Agent", "cs": "LLM agent s MCPRack" },
   "description": {
@@ -33,6 +33,14 @@
       "category": "Security",
       "description": {
         "en": "Optional full aggregate URI on this rack, including a secret signed path token."
+      },
+      "required": false
+    },
+    "MCPRACK_PRESET": {
+      "type": "string",
+      "category": "Behavior",
+      "description": {
+        "en": "Optional id of an MCPRack preset: use its own aggregate (/proxy/mcp/aggregate/p/<id>) with only the preset's servers instead of every subscribed one. Keeps the tool inventory small (mcprack user preset list)."
       },
       "required": false
     },

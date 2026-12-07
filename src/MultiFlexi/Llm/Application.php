@@ -78,7 +78,7 @@ final class Application
             if ($mcpRack) {
                 $rack = new McpRack(
                     self::env('MCPRACK_BASE_URL'), self::env('MCPRACK_TOKEN'), self::env('MCPRACK_MCP_URL'),
-                    $timeout, self::boolean('MCPRACK_ALLOW_INSECURE'),
+                    $timeout, self::boolean('MCPRACK_ALLOW_INSECURE'), self::env('MCPRACK_PRESET'),
                 );
                 $agent = new Agent($rack, self::env('MCPRACK_ALLOWED_TOOLS'), self::integer('MCPRACK_MAX_TOOL_CALLS', 8, 1, 64), self::env('MCPRACK_TOOL_ERRORS', 'fail'));
                 if (self::boolean('MCPRACK_USE_RECOMMENDED_LLM')) {
