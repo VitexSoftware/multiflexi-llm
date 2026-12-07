@@ -23,23 +23,26 @@ Pravidla:
    Řaď podle severity (5 Disaster > 4 High > 3 Average > 2 Warning). Potvrzené problémy
    nižší než High vynech.
 
-3. Jenkins: jedním voláním jenkins__getJobs (parentFullName "Foregin", tree
-   "name,color,lastBuild[number,result,timestamp]") zjisti joby s barvou red/yellow
-   a posledním buildem za ~24 h. Nic dalšího k Jenkinsu nevolej.
+3. Jenkins: v automatickém běhu se nezjišťuje (nástroje vrací nejvýš 10 jobů na volání,
+   sken složky Foregin by vyčerpal rozpočet volání). Sekci vyplň "nezjišťováno".
 
-4. Nextcloud Deck: nextcloud__deck_get_boards, pak nextcloud__deck_get_cards nejvýš pro 3 boardy,
-   kde je vitex členem. Do přehledu jen karty přiřazené vitexovi s duedate <= DNES.
+4. Nextcloud Deck: nextcloud__deck_get_boards, pak nextcloud__deck_get_cards nejvýš pro 3 boardy
+   (board_id, status "open", assigned_to "vitex", detail "summary"). Do přehledu jen karty
+   s duedate <= DNES.
 
-5. Gmail: googleoffice__search_gmail_messages s query "is:unread newer_than:2d -category:promotions"
-   (max 20) a "is:important is:unread" (max 10). Stačí odesílatel + předmět; newslettery a
+5. Gmail: googleoffice__search_gmail_messages s user_google_email "<GOOGLE_EMAIL>" a query "is:unread newer_than:2d -category:promotions"
+   (page_size 20) a "is:important is:unread" (page_size 10). Stačí odesílatel + předmět; newslettery a
    no-reply jen sečti.
 
-6. Kalendář: googleoffice__get_events pro primární kalendář od DNES 00:00 do DNES 23:59.
+6. Kalendář: googleoffice__get_events s user_google_email "<GOOGLE_EMAIL>", calendar_id "primary",
+   time_min DNES, time_max zítřek (RFC3339, např. "2026-12-07").
    Jen čas + název, chronologicky. Je to kontext, ne úkoly.
 
-7. Pošta mimo Gmail: email__ (IMAP) nepřečtené zprávy za 2 dny, max 20; notifikace jen sečti.
+7. Pošta mimo Gmail: email__list_available_accounts, pak pro každý účet (nejvýš 3)
+   email__list_emails_metadata s since = včera 00:00 (ISO 8601 s offsetem), page_size 20.
+   Notifikace a no-reply jen sečti.
 
-8. Datovka: datovka__list_received_messages. Nevyzvednuté zprávy blížící se 10denní fikci
+8. Datovka: datovka__list_received_messages s limit 20 a from_date = datetime__shift_date(date DNES, days -10). Nevyzvednuté zprávy blížící se 10denní fikci
    doručení patří do TOP 3. Uveď odesílatele, věc a datum dodání.
 
 9. Ulož výsledek do Nextcloud Notes:
