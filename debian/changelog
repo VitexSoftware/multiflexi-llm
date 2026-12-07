@@ -1,3 +1,11 @@
+multiflexi-llm (0.1.1) unstable; urgency=medium
+
+  * MCPRack agent: raise the tool inventory and allowlist limit to 256.
+  * MCPRack agent: add MCPRACK_TOOL_ERRORS=report to return tool errors and
+    oversized results to the LLM instead of failing the job (vitex#270).
+
+ -- VitexSoftware <info@vitexsoftware.cz>  Mon, 07 Dec 2026 13:14:02 +0100
+
 multiflexi-llm (0.1.0) unstable; urgency=medium
 
   * Add OpenAI-compatible LLM jobs, credentials and synthetic operations pilot.

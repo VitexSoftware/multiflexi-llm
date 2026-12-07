@@ -15,15 +15,18 @@ final class Agent
     private array $allowed;
     private bool $toolAttempted = false;
 
-    public function __construct(private McpRack $rack, string $allowlist, private int $maxCalls = 8)
+    public function __construct(private McpRack $rack, string $allowlist, private int $maxCalls = 8, private string $toolErrors = 'fail')
     {
+        if (!in_array($toolErrors, ['fail', 'report'], true)) {
+            throw new LlmException(_('MCPRACK_TOOL_ERRORS must be fail or report.'), 64);
+        }
         try {
             $allowed = json_decode($allowlist, false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $error) {
             throw new LlmException(_('MCPRACK_ALLOWED_TOOLS must be a nonempty JSON array of exact tool names.'), 64);
         }
-        if (!is_array($allowed) || $allowed === [] || count($allowed) > 128) {
-            throw new LlmException(_('MCPRACK_ALLOWED_TOOLS must list 1 to 128 exact tool names.'), 64);
+        if (!is_array($allowed) || $allowed === [] || count($allowed) > 256) {
+            throw new LlmException(_('MCPRACK_ALLOWED_TOOLS must list 1 to 256 exact tool names.'), 64);
         }
         foreach ($allowed as $name) {
             if (!is_string($name) || preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', $name) !== 1) {
@@ -74,6 +77,7 @@ final class Agent
         $messages = Client::messages($prompt, $input, $json, $userPrompt, true);
         $metrics = [];
         $calls = 0;
+        $toolErrors = 0;
         $seenIds = [];
         $seenCalls = [];
         for ($turn = 0; $turn <= $this->maxCalls; ++$turn) {
@@ -88,7 +92,7 @@ final class Agent
                 ? $response->choices[0] : null;
             if (!is_object($choice) || ($choice->finish_reason ?? null) !== 'tool_calls') {
                 $answer = Client::answer($response);
-                $answer['metrics'] = $metrics + ['tool_calls' => $calls, 'llm_requests' => $turn + 1];
+                $answer['metrics'] = $metrics + ['tool_calls' => $calls, 'tool_errors' => $toolErrors, 'llm_requests' => $turn + 1];
                 return $answer;
             }
             $message = $choice->message ?? null;
@@ -131,9 +135,18 @@ final class Agent
             $messages[] = ['role' => 'assistant', 'content' => $message->content ?? null, 'tool_calls' => $message->tool_calls];
             foreach ($pending as [$call, $arguments]) {
                 $this->toolAttempted = true;
-                $result = Files::json($this->rack->call($call->function->name, $arguments));
-                if (strlen($result) > 65536) {
-                    throw new LlmException(_('An MCPRack tool result exceeds the 64 KiB agent limit.'), 65);
+                $report = $this->toolErrors === 'report';
+                $raw = $this->rack->call($call->function->name, $arguments, $report);
+                $result = Files::json($raw);
+                if (($raw->isError ?? false) !== false) {
+                    // Report mode only: the LLM sees the error and may continue; the tool is never retried here.
+                    ++$toolErrors;
+                } elseif (strlen($result) > 65536) {
+                    if (!$report) {
+                        throw new LlmException(_('An MCPRack tool result exceeds the 64 KiB agent limit.'), 65);
+                    }
+                    ++$toolErrors;
+                    $result = Files::json(['isError' => true, 'error' => 'Tool result exceeds the 64 KiB agent limit and was discarded. Narrow the request (filters, limits, fewer fields).']);
                 }
                 $messages[] = ['role' => 'tool', 'tool_call_id' => $call->id, 'content' => $result];
                 ++$calls;

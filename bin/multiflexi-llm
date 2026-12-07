@@ -22,6 +22,7 @@ if ($argc === 2 && in_array($argv[1], ['--help', '-h'], true)) {
         ."          OUTPUT_FILE, RESULT_FILE\n"
         ."MCPRack mode: MCPRACK_BASE_URL, MCPRACK_TOKEN, MCPRACK_ALLOWED_TOOLS (JSON array),\n"
         ."              MCPRACK_MCP_URL, MCPRACK_MAX_TOOL_CALLS (default 8),\n"
+        ."              MCPRACK_TOOL_ERRORS (fail|report, default fail),\n"
         ."              MCPRACK_ALLOW_INSECURE, MCPRACK_USE_RECOMMENDED_LLM (default 0).\n"
         ."Recommended-LLM opt-in replaces LLM_BASE_URL, LLM_API_KEY and LLM_MODEL.\n"
         ."Output is stored in OUTPUT_FILE; stdout contains only execution status.\n";

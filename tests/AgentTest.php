@@ -104,6 +104,28 @@ final class AgentTest extends ServerTestCase
         }
     }
 
+    public static function reportedToolErrors(): array
+    {
+        return [['rack-tool-error', 'synthetic-tool-secret'], ['rack-large-result', '64 KiB agent limit']];
+    }
+
+    #[DataProvider('reportedToolErrors')]
+    public function testReportModeReturnsToolErrorsToTheLlmAndContinues(string $rack, string $expected): void
+    {
+        $result = $this->command($this->environment('agent', $rack) + ['MCPRACK_TOOL_ERRORS' => 'report'], false, null, true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame('success', $this->report()->status);
+        self::assertSame(1, $this->report()->metrics->tool_calls);
+        self::assertSame(1, $this->report()->metrics->tool_errors);
+        self::assertCount(1, $this->toolCalls());
+        $chats = array_values(array_filter($this->requests(), static fn (array $r): bool => str_ends_with($r['path'], '/chat/completions')));
+        $toolMessage = end($chats[1]['body']['messages']);
+        self::assertSame('tool', $toolMessage['role']);
+        self::assertStringContainsString('isError', $toolMessage['content']);
+        self::assertStringContainsString($expected, $toolMessage['content']);
+        self::assertStringNotContainsString('synthetic-tool-secret', file_get_contents($this->directory.'/llm-report.json'));
+    }
+
     public static function invalidConfiguration(): array
     {
         return [
@@ -111,6 +133,7 @@ final class AgentTest extends ServerTestCase
             ['MCPRACK_ALLOWED_TOOLS', '["missing__tool"]'], ['MCPRACK_ALLOWED_TOOLS', '{"catalog__lookup":true}'],
             ['MCPRACK_ALLOWED_TOOLS', '["catalog__lookup","catalog__lookup"]'],
             ['MCPRACK_MAX_TOOL_CALLS', '0'], ['MCPRACK_MAX_TOOL_CALLS', '65'],
+            ['MCPRACK_TOOL_ERRORS', 'ignore'],
             ['MCPRACK_USE_RECOMMENDED_LLM', 'perhaps'], ['MCPRACK_ALLOW_INSECURE', 'perhaps'],
         ];
     }

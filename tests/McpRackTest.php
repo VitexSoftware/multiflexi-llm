@@ -94,4 +94,24 @@ final class McpRackTest extends ServerTestCase
         self::assertInstanceOf(McpRack::class, new McpRack('http://192.0.2.1', 'synthetic-rack-secret', '', 180, true));
         self::assertSame([], $this->requests());
     }
+
+    public function testInventoryLimitIs256Tools(): void
+    {
+        self::assertCount(256, (new McpRack($this->baseUrl.'/rack-inventory-256', 'synthetic-rack-secret'))->tools());
+        try {
+            (new McpRack($this->baseUrl.'/rack-inventory-257', 'synthetic-rack-secret'))->tools();
+            self::fail('A 257-tool inventory must be rejected.');
+        } catch (LlmException $error) {
+            self::assertSame(65, $error->getCode());
+            self::assertStringContainsString('256', $error->getMessage());
+        }
+    }
+
+    public function testToolErrorIsReturnedOnlyWhenRequested(): void
+    {
+        $rack = new McpRack($this->baseUrl.'/rack-tool-error', 'synthetic-rack-secret');
+        self::assertTrue($rack->call('catalog__lookup', (object) ['id' => 91001], true)->isError);
+        $this->expectException(LlmException::class);
+        $rack->call('catalog__lookup', (object) ['id' => 91001]);
+    }
 }

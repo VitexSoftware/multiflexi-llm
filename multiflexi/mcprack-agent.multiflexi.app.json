@@ -1,7 +1,7 @@
 {
   "$schema": "https://multiflexi.eu/schema/application.json",
   "schemaVersion": "3.4.0",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "uuid": "966e50d7-b736-4256-9fd5-bc9c5ee41441",
   "name": { "en": "MCPRack LLM Agent", "cs": "LLM agent s MCPRack" },
   "description": {
@@ -58,7 +58,7 @@
       "type": "text",
       "category": "Security",
       "description": {
-        "en": "Nonempty JSON array of exact aggregate tool names, e.g. [\"catalog__lookup\"]. No wildcards; authorize every listed tool for unattended execution."
+        "en": "JSON array of 1 to 256 exact aggregate tool names, e.g. [\"catalog__lookup\"]. No wildcards; authorize every listed tool for unattended execution."
       },
       "required": true
     },
@@ -70,6 +70,16 @@
       },
       "required": false,
       "defval": "8"
+    },
+    "MCPRACK_TOOL_ERRORS": {
+      "type": "set",
+      "category": "Behavior",
+      "description": {
+        "en": "fail stops the job on a tool error or oversized result; report returns the error to the LLM so it can continue. Tools are never retried."
+      },
+      "options": { "fail": "Fail", "report": "Report to the LLM" },
+      "required": false,
+      "defval": "fail"
     },
     "LLM_BASE_URL": {
       "type": "url",
@@ -227,7 +237,7 @@
     },
     "65": {
       "description": {
-        "en": "Invalid answer, disallowed call, tool error, budget exhaustion or uncertain side effects. Review before rerunning."
+        "en": "Invalid answer, disallowed call, tool error (fail mode), budget exhaustion or uncertain side effects. Review before rerunning."
       },
       "severity": "error",
       "retry": false

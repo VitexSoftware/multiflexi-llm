@@ -83,8 +83,8 @@ final class McpRack
                     throw new LlmException(_('MCPRack returned an invalid or duplicate tool definition.'), 65);
                 }
                 $tools[$tool->name] = $tool;
-                if (count($tools) > 128) {
-                    throw new LlmException(_('MCPRack tool inventory exceeds the 128-tool limit.'), 65);
+                if (count($tools) > 256) {
+                    throw new LlmException(_('MCPRack tool inventory exceeds the 256-tool limit.'), 65);
                 }
             }
             $cursor = $result->nextCursor ?? null;
@@ -99,10 +99,14 @@ final class McpRack
         throw new LlmException(_('MCPRack tool pagination exceeds the 16-page limit.'), 65);
     }
 
-    public function call(string $name, \stdClass $arguments): \stdClass
+    /**
+     * Execute one tool. With $returnToolErrors a result flagged isError is
+     * returned to the caller (to be shown to the LLM) instead of failing.
+     */
+    public function call(string $name, \stdClass $arguments, bool $returnToolErrors = false): \stdClass
     {
         $result = $this->rpc('tools/call', ['name' => $name, 'arguments' => $arguments]);
-        if (($result->isError ?? false) !== false) {
+        if (($result->isError ?? false) !== false && !$returnToolErrors) {
             throw new LlmException(_('An MCPRack tool reported an execution error. No tool retry was attempted.'), 65);
         }
         if (!isset($result->content) || !is_array($result->content)) {
@@ -117,7 +121,7 @@ final class McpRack
             $initialized = $this->send('initialize', [
                 'protocolVersion' => '2025-06-18',
                 'capabilities' => new \stdClass(),
-                'clientInfo' => ['name' => 'multiflexi-llm', 'version' => '0.1.0'],
+                'clientInfo' => ['name' => 'multiflexi-llm', 'version' => '0.1.1'],
             ]);
             $version = $initialized->protocolVersion ?? null;
             if (!in_array($version, ['2025-06-18', '2025-03-26'], true)

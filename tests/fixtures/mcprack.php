@@ -61,6 +61,12 @@ if (str_contains($path, '/proxy/mcp/aggregate')) {
         if (!$second || $scenario === 'rack-repeated-cursor') {
             $result['nextCursor'] = 'second-page';
         }
+        if ($second && preg_match('/^rack-inventory-(\\d+)$/D', $scenario, $match) === 1) {
+            // Pad the second page so the whole inventory has the requested size.
+            for ($i = 2; $i < (int) $match[1]; ++$i) {
+                $result['tools'][] = ['name' => 'filler__tool_'.$i, 'inputSchema' => ['type' => 'object']];
+            }
+        }
     } elseif ($method === 'tools/call') {
         if ($scenario === 'rack-tool-unavailable') {
             http_response_code(503);

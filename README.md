@@ -159,8 +159,9 @@ Without this flag, MCPRack configuration is ignored and no rack is contacted.
 | `MCPRACK_MCP_URL` | Optional full aggregate URI on the same rack; signed path tokens are secrets |
 | `MCPRACK_ALLOW_INSECURE` | `0`; HTTPS or loopback required unless explicitly set to `1` |
 | `MCPRACK_USE_RECOMMENDED_LLM` | `0`; explicit opt-in to send job/tool data to the advertised engine |
-| `MCPRACK_ALLOWED_TOOLS` | Required nonempty JSON array of exact aggregate names; no wildcards |
+| `MCPRACK_ALLOWED_TOOLS` | Required JSON array of 1–256 exact aggregate names; no wildcards |
 | `MCPRACK_MAX_TOOL_CALLS` | `8`; total calls per job, range 1–64 |
+| `MCPRACK_TOOL_ERRORS` | `fail`; `report` returns tool errors and oversized results to the LLM |
 
 Use an API token with `proxy:access`; add `config:read` for LLM discovery.
 Existing OAuth tokens need `mcp` and, for discovery, `mcprack:read`.
@@ -213,7 +214,7 @@ Only allowlisted tools are offered to the LLM. Every call batch is validated
 before execution, including JSON arguments against the tool's input schema.
 Calls use the rack relay, never backend URLs, credentials or local stdio.
 The client supports Streamable HTTP MCP 2025-06-18/2025-03-26, sessions,
-JSON/SSE responses, and list pagination. Limits: 128 inventory tools, 16 pages,
+JSON/SSE responses, and list pagination. Limits: 256 inventory tools, 16 pages,
 64 KiB per argument/result, 1 MiB serialized messages plus tool definitions,
 and 8 MiB per HTTP response. It rejects repeated call IDs and identical
 normalized requests. It does not reconnect or replay tools automatically.
@@ -227,8 +228,17 @@ Transient failures before tool submission return 75. Once a tool has been
 submitted, transient failures return **65 (non-retryable)** because execution
 may already have happened. Review the rack/backend before rerunning.
 
+By default (`MCPRACK_TOOL_ERRORS=fail`) a tool error or a result over 64 KiB
+fails the job with 65. With `report`, the error (or a note that the result was
+too large) is returned to the LLM as the tool result and the agent continues;
+use it for jobs such as daily summaries that should report an unavailable
+source instead of failing. Failed calls still count toward
+`MCPRACK_MAX_TOOL_CALLS` and are never retried. Transport failures after
+submission remain fatal (65).
+
 Successful reports sum available token usage across completions and include
-`tool_calls` and `llm_requests`, but no tool arguments, results or credentials.
+`tool_calls`, `tool_errors` and `llm_requests`, but no tool arguments, results
+or credentials.
 
 ## Tests and package
 
