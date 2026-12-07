@@ -14,6 +14,7 @@ override_dh_install:
 	dh_install
 	install -D -m 0644 debian/autoload.php debian/multiflexi-llm/usr/share/php/MultiFlexi/Llm/autoload.php
 	chmod 0755 debian/multiflexi-llm/usr/bin/multiflexi-llm
+	install -D -m 0644 images/OpenAICompatibleLLM.svg debian/multiflexi-llm/usr/share/icons/hicolor/scalable/apps/multiflexi-llm.svg
 	install -d debian/multiflexi-llm/usr/share/pkg-php-tools/autoloaders
 	printf '%s\n' 'vitexsoftware multiflexi-llm MultiFlexi/Llm/autoload.php' > debian/multiflexi-llm/usr/share/pkg-php-tools/autoloaders/multiflexi-llm
 

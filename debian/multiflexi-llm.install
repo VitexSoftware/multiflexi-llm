@@ -5,3 +5,4 @@ multiflexi/*.app.json usr/lib/multiflexi-llm/multiflexi/
 multiflexi/*.credprototype.json usr/share/multiflexi/
 examples/* usr/share/doc/multiflexi-llm/examples/
 images/OpenAICompatibleLLM.svg usr/share/multiflexi/images/
+debian/cz.vitexsoftware.multiflexi_llm.metainfo.xml usr/share/metainfo/

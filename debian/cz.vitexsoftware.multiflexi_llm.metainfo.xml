@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="addon">
+  <id>cz.vitexsoftware.multiflexi_llm</id>
+  <icon type="stock">multiflexi-llm</icon>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>MultiFlexi LLM</name>
+  <summary>OpenAI-compatible language model jobs for MultiFlexi</summary>
+  <description>
+    <p>
+      MultiFlexi LLM runs language model processing as a MultiFlexi job. It talks to any
+      OpenAI-compatible endpoint, validates structured output against a JSON schema, and
+      stores the answer as a job artifact separately from the execution report.
+    </p>
+    <p>The package registers these MultiFlexi applications:</p>
+    <ul>
+      <li>LLM File Processor: runs a saved prompt, or summarizes, classifies, translates or extracts data from a UTF-8 text or JSON file.</li>
+      <li>LLM Operations Summary: writes Czech recommendations from an exported list of jobs, rejects invented job IDs and always requires human review.</li>
+      <li>MCPRack LLM Agent: answers a prompt or processes a file using explicitly allowed MCP tools aggregated by MCPRack.</li>
+    </ul>
+    <p>
+      It also provides the <code>OpenAICompatibleLLM</code> and <code>MCPRack</code> credential
+      prototypes. Their availability checks let MultiFlexi defer or block a job when the
+      endpoint is unreachable or misconfigured.
+    </p>
+  </description>
+  <extends>cz.vitexsoftware.multiflexi</extends>
+  <url type="homepage">https://github.com/VitexSoftware/multiflexi-llm</url>
+  <url type="bugtracker">https://github.com/VitexSoftware/multiflexi-llm/issues</url>
+  <url type="vcs-browser">https://github.com/VitexSoftware/multiflexi-llm</url>
+  <provides>
+    <binary>multiflexi-llm</binary>
+    <library>MultiFlexi/CredentialProtoType/OpenAICompatibleLLM.php</library>
+    <library>MultiFlexi/CredentialProtoType/MCPRack.php</library>
+  </provides>
+  <keywords>
+    <keyword>MultiFlexi</keyword>
+    <keyword>LLM</keyword>
+    <keyword>OpenAI</keyword>
+    <keyword>MCP</keyword>
+  </keywords>
+  <releases>
+    <release version="0.1.0" date="2026-12-05" type="stable">
+      <description>
+        <p>Initial release with OpenAI-compatible LLM jobs, the operations summary pilot and opt-in MCPRack agent support.</p>
+      </description>
+    </release>
+  </releases>
+  <developer id="cz.vitexsoftware">
+    <name>VitexSoftware</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>
