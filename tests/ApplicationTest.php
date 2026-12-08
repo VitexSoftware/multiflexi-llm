@@ -215,4 +215,28 @@ final class ApplicationTest extends ServerTestCase
         self::assertSame(65, $result['exit'], $result['stderr']);
         self::assertSame([], $this->requests());
     }
+
+    public function testGatewayPricesGiveTheCostAndTheJobIsAttributed(): void
+    {
+        $result = $this->command([
+            'LLM_BASE_URL' => $this->baseUrl.'/priced/v1',
+            'MULTIFLEXI_COMPANY_NAME' => 'ACME',
+            'MULTIFLEXI_JOB_ID' => '42',
+        ], true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        $metrics = $this->report()->metrics;
+        self::assertSame(4, $metrics->cached_tokens);
+        // 6 fresh x $1 + 4 cached x $0.1 + 20 out x $10, per million
+        self::assertEqualsWithDelta((6 * 1.0 + 4 * 0.1 + 20 * 10.0) / 1000000, $metrics->cost_usd, 1e-12);
+        foreach ($this->requests() as $request) {
+            self::assertSame('multiflexi-llm/ACME#42', $request['client']);
+        }
+    }
+
+    public function testNoPriceNoCost(): void
+    {
+        $result = $this->command([], true);
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertFalse(isset($this->report()->metrics->cost_usd));
+    }
 }

@@ -58,11 +58,20 @@ final class McpRack
         $response = Http::request($this->baseUrl.'/api/v1/me/agent', 'GET', $this->headers(), null, $this->timeout, 'MCPRack');
         $data = self::decode($response['body']);
         $engine = $data->data->llm ?? null;
+        $gateway = $engine instanceof \stdClass && ($engine->gateway ?? false) === true;
         if (!$engine instanceof \stdClass || ($engine->provider ?? null) !== 'openai-compatible'
-            || !isset($engine->base_url, $engine->model, $engine->api_key)
+            || !isset($engine->base_url, $engine->model)
             || !is_string($engine->base_url) || !is_string($engine->model) || trim($engine->model) === ''
-            || !is_string($engine->api_key) || isset($data->error)) {
+            || (!$gateway && (!isset($engine->api_key) || !is_string($engine->api_key))) || isset($data->error)) {
             throw new LlmException(_('MCPRack does not advertise a valid OpenAI-compatible LLM.'), 64);
+        }
+        if ($gateway) {
+            // The MCPRack LLM gateway has no shared key: it accepts MCPRACK_TOKEN
+            // itself (scope llm:access), which must therefore stay on MCPRack's origin.
+            if (self::origin($engine->base_url) !== self::origin($this->baseUrl)) {
+                throw new LlmException(_('MCPRack advertises its LLM gateway outside its own address; MCPRACK_TOKEN is not sent there.'), 64);
+            }
+            $engine->api_key = $this->token;
         }
         foreach (['context_window', 'max_input_tokens', 'max_output_tokens'] as $name) {
             if (isset($engine->{$name}) && (!is_int($engine->{$name}) || $engine->{$name} < 1)) {
@@ -175,6 +184,17 @@ final class McpRack
             throw new LlmException(_('MCPRack returned an invalid JSON-RPC result.'), 65);
         }
         return $message->result;
+    }
+
+    private static function origin(string $url): string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            return '';
+        }
+        $scheme = strtolower($parts['scheme']);
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+        return $scheme.'://'.strtolower($parts['host']).':'.$port;
     }
 
     private function headers(): array

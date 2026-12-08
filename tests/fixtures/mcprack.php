@@ -12,6 +12,18 @@ if ($scenario === 'rack-unauthorized' || $scenario === 'rack-redirect') {
     echo json_encode(['error' => $secret]);
     return;
 }
+if (str_ends_with($path, '/api/v1/me/agent') && str_starts_with($scenario, 'rack-gateway')) {
+    echo json_encode(['data' => ['llm' => [
+        'provider' => 'openai-compatible',
+        'base_url' => $scenario === 'rack-gateway-foreign' ? 'http://elsewhere.invalid/llm/v1' : 'http://'.$_SERVER['HTTP_HOST'].'/agent/v1',
+        'model' => 'test-model',
+        'api_key' => null,
+        'gateway' => true,
+        'context_window' => 65536,
+        'max_output_tokens' => 2048,
+    ]]]);
+    return;
+}
 if (str_ends_with($path, '/api/v1/me/agent')) {
     echo json_encode(['data' => ['llm' => $scenario === 'rack-no-engine' ? null : [
         'provider' => 'openai-compatible',

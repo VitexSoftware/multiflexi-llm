@@ -1,3 +1,16 @@
+multiflexi-llm (0.2.0) UNRELEASED; urgency=medium
+
+  [ Vítězslav Dvořák ]
+  * Report cached_tokens and, when the server lists prices (mcprack LLM
+    gateway), cost_usd in llm-report.json (spoje#20477).
+  * Send X-MCPRack-Client: multiflexi-llm/<company>#<job> for usage
+    attribution.
+  * MCPRACK_USE_RECOMMENDED_LLM with the mcprack LLM gateway uses
+    MCPRACK_TOKEN (scope llm:access) as the key, only on MCPRack's own
+    origin.
+
+ -- Vítězslav Dvořák <info@vitexsoftware.cz>  Mon, 07 Dec 2026 22:17:49 +0100
+
 multiflexi-llm (0.1.2) unstable; urgency=medium
 
   * MCPRACK_PRESET: use an MCPRack preset's own aggregate

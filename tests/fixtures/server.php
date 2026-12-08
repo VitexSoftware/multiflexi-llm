@@ -11,6 +11,7 @@ file_put_contents(getenv('MOCK_CAPTURE'), json_encode([
     'session' => $_SERVER['HTTP_MCP_SESSION_ID'] ?? '',
     'protocol' => $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] ?? '',
     'body' => $payload === '' ? null : json_decode($payload, true),
+    'client' => $_SERVER['HTTP_X_MCPRACK_CLIENT'] ?? '',
 ])."\n", FILE_APPEND);
 header('Content-Type: application/json');
 if (str_starts_with($scenario, 'rack') || str_starts_with($scenario, 'agent')) {
@@ -50,6 +51,7 @@ if (str_ends_with($path, '/models')) {
         'multiple' => [['id' => 'test-model'], ['id' => 'other-model']],
         'empty-models' => [],
         'bad-models' => [['id' => 42]],
+        'priced' => [['id' => 'test-model', 'pricing' => ['input' => 1.0, 'output' => 10.0, 'cacheRead' => 0.1, 'cacheWrite' => 0]]],
         default => [['id' => 'test-model']],
     }]);
     return;
@@ -85,5 +87,6 @@ echo json_encode([
         'finish_reason' => $scenario === 'truncated' ? 'length' : 'stop',
         'message' => $message,
     ]],
-    'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 20, 'total_tokens' => 30],
+    'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 20, 'total_tokens' => 30]
+        + ($scenario === 'priced' ? ['prompt_tokens_details' => ['cached_tokens' => 4]] : []),
 ]);

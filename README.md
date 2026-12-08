@@ -44,7 +44,12 @@ php examples/run-synthetic-pilot.php \
 
 Only the bundled synthetic jobs and tasks are sent. The result is
 `build/pilot/llm-output.json`; `build/pilot/llm-report.json` records status,
-the selected model, elapsed time and available token counts.
+the selected model, elapsed time and available token counts
+(`prompt_tokens`, `cached_tokens`, `completion_tokens`). When the server lists
+prices with its models, as the MCPRack LLM gateway does (`pricing`, USD per
+million tokens), the report also carries `cost_usd`. Each request sends
+`X-MCPRack-Client: multiflexi-llm/<company>#<job>` so the gateway can
+attribute the usage to the company.
 
 Read `/v1/models` to discover the model ID. A GGUF filename is not inherently an
 API ID. The processor selects the sole published model when `LLM_MODEL` is empty
@@ -164,7 +169,8 @@ Without this flag, MCPRack configuration is ignored and no rack is contacted.
 | `MCPRACK_MAX_TOOL_CALLS` | `8`; total calls per job, range 1–64 |
 | `MCPRACK_TOOL_ERRORS` | `fail`; `report` returns tool errors and oversized results to the LLM |
 
-Use an API token with `proxy:access`; add `config:read` for LLM discovery.
+Use an API token with `proxy:access`; add `config:read` for LLM discovery
+and `llm:access` when MCPRack advertises its LLM gateway.
 Existing OAuth tokens need `mcp` and, for discovery, `mcprack:read`.
 There is no interactive OAuth login, refresh handling or client-credentials
 grant. Provision and renew tokens outside this application. Tokenless
@@ -174,7 +180,11 @@ instead, but discovery still needs a scoped Bearer token.
 
 With recommendation enabled, `GET /api/v1/me/agent` supplies the endpoint,
 model and LLM API key. These replace all three configured LLM values.
-The rack token is **never** used as the engine key. Missing/invalid
+The rack token is never used as the key of a foreign engine. The one
+exception is MCPRack's own LLM gateway (`gateway: true`, no shared key):
+it accepts the rack token itself, so the token then needs the `llm:access`
+scope, and it is sent only when the gateway is on the same origin as
+`MCPRACK_BASE_URL`. Every call is then recorded in MCPRack's usage ledger. Missing/invalid
 recommendations fail; there is no fallback. The selected engine's `/models`
 must list the advertised model. `LLM_MAX_TOKENS` must fit advertised
 `max_output_tokens`; exceeding it fails rather than silently reducing it.

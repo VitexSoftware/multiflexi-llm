@@ -11,7 +11,10 @@ final class Client
 {
     private string $baseUrl;
 
-    public function __construct(string $baseUrl, private string $apiKey = '', private int $timeout = 180)
+    /** @var array<string, array{input: float, output: float, cacheRead: float}> prices per 1M tokens, by model */
+    private array $pricing = [];
+
+    public function __construct(string $baseUrl, private string $apiKey = '', private int $timeout = 180, private string $clientLabel = '')
     {
         $parts = parse_url($baseUrl);
         if ($parts === false
@@ -23,7 +26,7 @@ final class Client
             || !str_ends_with(rtrim($parts['path'] ?? '', '/'), '/v1')) {
             throw new LlmException(_('LLM_BASE_URL must be an HTTP(S) API URL ending in /v1, without credentials, query or fragment.'), 64);
         }
-        if (preg_match('/[\x00-\x1f\x7f]/', $apiKey) === 1) {
+        if (preg_match('/[\x00-\x1f\x7f]/', $apiKey.$clientLabel) === 1) {
             throw new LlmException(_('LLM_API_KEY contains invalid header characters.'), 64);
         }
         if ($timeout < 1 || $timeout > 3600) {
@@ -45,6 +48,10 @@ final class Client
                 throw new LlmException(_('The models endpoint returned an invalid model ID.'), 65);
             }
             $models[] = $model->id;
+            $price = self::price($model->pricing ?? null);
+            if ($price !== null) {
+                $this->pricing[$model->id] = $price;
+            }
         }
         if ($models === []) {
             throw new LlmException(_('The LLM server has no models available.'), 75);
@@ -143,7 +150,45 @@ final class Client
                 $metrics[$name] = $value;
             }
         }
+        $cached = $response->usage->prompt_tokens_details->cached_tokens ?? null;
+        if (is_int($cached) && $cached >= 0) {
+            $metrics['cached_tokens'] = $cached;
+        }
         return $metrics;
+    }
+
+    /**
+     * Prices (USD per million tokens) an MCPRack LLM gateway lists with its models.
+     *
+     * @return array{input: float, output: float, cacheRead: float}|null
+     */
+    private static function price(mixed $pricing): ?array
+    {
+        if (!$pricing instanceof \stdClass) {
+            return null;
+        }
+        $price = [];
+        foreach (['input', 'output', 'cacheRead'] as $name) {
+            $value = $pricing->{$name} ?? 0;
+            if (!(is_int($value) || is_float($value)) || $value < 0 || $value > 1000000) {
+                return null;
+            }
+            $price[$name] = (float) $value;
+        }
+        return $price;
+    }
+
+    /** Price of `$metrics` for `$model` in USD, or null when the server lists no price. */
+    public function cost(string $model, array $metrics): ?float
+    {
+        $price = $this->pricing[$model] ?? null;
+        if ($price === null) {
+            return null;
+        }
+        $cached = (int) ($metrics['cached_tokens'] ?? 0);
+        $fresh = max(0, (int) ($metrics['prompt_tokens'] ?? 0) - $cached);
+        return round(($fresh * $price['input'] + $cached * $price['cacheRead']
+            + (int) ($metrics['completion_tokens'] ?? 0) * $price['output']) / 1000000, 8);
     }
 
     private function request(string $method, string $path, ?array $payload = null): \stdClass
@@ -151,6 +196,9 @@ final class Client
         $headers = ['Accept: application/json', 'Content-Type: application/json'];
         if ($this->apiKey !== '') {
             $headers[] = 'Authorization: Bearer '.$this->apiKey;
+        }
+        if ($this->clientLabel !== '') {
+            $headers[] = 'X-MCPRack-Client: '.$this->clientLabel;
         }
         $response = Http::request($this->baseUrl.$path, $method, $headers, $payload, $this->timeout, 'LLM');
         try {

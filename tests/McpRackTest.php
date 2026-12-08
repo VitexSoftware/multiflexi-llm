@@ -149,4 +149,13 @@ final class McpRackTest extends ServerTestCase
         $this->expectException(LlmException::class);
         $rack->call('catalog__lookup', (object) ['id' => 91001]);
     }
+
+    public function testGatewayEngineUsesTheMcpRackTokenOnItsOwnOriginOnly(): void
+    {
+        $engine = (new McpRack($this->baseUrl.'/rack-gateway', 'synthetic-rack-token'))->recommendedEngine();
+        self::assertSame('synthetic-rack-token', $engine->api_key);
+        $this->expectException(LlmException::class);
+        $this->expectExceptionCode(64);
+        (new McpRack($this->baseUrl.'/rack-gateway-foreign', 'synthetic-rack-token'))->recommendedEngine();
+    }
 }

@@ -91,7 +91,7 @@ final class Application
                     }
                 }
             }
-            $client = new Client($baseUrl, $apiKey, $timeout);
+            $client = new Client($baseUrl, $apiKey, $timeout, self::clientLabel());
             $model = $client->resolveModel($requestedModel);
             $response = $agent === null
                 ? $client->complete($model, $prompt, $input, (float) $temperature, $maxTokens, $format === 'json', $userPrompt)
@@ -132,6 +132,10 @@ final class Application
             $report['artifacts'] = ['answer' => [$outputFile]];
             $report['model'] = $model;
             $report['metrics'] = $response['metrics'] + ['duration_seconds' => round(microtime(true) - $started, 3)];
+            $cost = $client->cost($model, $response['metrics']);
+            if ($cost !== null) {
+                $report['metrics']['cost_usd'] = $cost;
+            }
             Files::write($reportFile, Files::json($report));
             fwrite(STDOUT, _('LLM output generated and validated.')."\n");
             return 0;
@@ -149,6 +153,21 @@ final class Application
             }
             return $error->getCode();
         }
+    }
+
+    /**
+     * Who the LLM call is attributed to in the MCPRack LLM gateway ledger
+     * (X-MCPRack-Client): the MultiFlexi company and job.
+     */
+    public static function clientLabel(): string
+    {
+        $company = self::env('MULTIFLEXI_COMPANY_NAME', self::env('MULTIFLEXI_COMPANY_ID'));
+        $label = 'multiflexi-llm'.($company !== '' ? '/'.$company : '');
+        $job = self::env('MULTIFLEXI_JOB_ID');
+        if ($job !== '') {
+            $label .= '#'.$job;
+        }
+        return mb_substr((string) preg_replace('/[\x00-\x1f\x7f]/', '', $label), 0, 150);
     }
 
     public static function env(string $key, string $default = ''): string
